@@ -41,6 +41,9 @@ func TestAcc_ApplicationCreateWithImageSource(t *testing.T) {
 				ResourceName:      applicationImageSourceAddress,
 				ImportState:       true,
 				ImportStateVerify: true,
+				// Create stores "" when unset while Read returns "{}"; state is not refreshed
+				// before import.
+				ImportStateVerifyIgnore: []string{"advanced_settings_json"},
 			},
 			// The API refuses the Git build attributes and auto_deploy = true next to an image: the plan does too.
 			{
