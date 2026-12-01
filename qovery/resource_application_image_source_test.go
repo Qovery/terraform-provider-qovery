@@ -60,6 +60,7 @@ func TestAcc_ApplicationCreateWithImageSource(t *testing.T) {
 func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 	t.Parallel()
 	testName := "application-image-source-switch"
+	var applicationID string
 	sameID := statecheck.CompareValue(compare.ValuesSame())
 	// CompareValue checks one recorded value per AddStateValue call, so each step needs its own call.
 	keepsID := func() []statecheck.StateCheck {
@@ -80,6 +81,37 @@ func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 				ConfigPlanChecks:  testAccEmptyPlanAfterApply,
 				ConfigStateChecks: keepsID(),
 				Check:             testAccApplicationBuildsFromGit(),
+			},
+			{
+				Config:            testAccApplicationImageSourceConfig(testName, ""),
+				ConfigPlanChecks:  inPlaceUpdate,
+				ConfigStateChecks: keepsID(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccApplicationRunsImage(),
+					testAccCaptureResourceID(applicationImageSourceAddress, &applicationID),
+				),
+			},
+			// A source changed outside Terraform shows as a difference on refresh, and an apply restores it.
+			// It switches to Git rather than changing the tag: Qovery refuses a tag the test registry does not hold.
+			{
+				PreConfig: func() {
+					err := testAccEditServiceOutOfBand("/application/"+applicationID, nil, func(application map[string]any) {
+						application["source"] = map[string]any{"git_repository": map[string]any{
+							"url":             applicationRepositoryURL,
+							"branch":          applicationBranch,
+							"root_path":       "/",
+							"git_token_id":    getTestQoverySandboxGitTokenID(),
+							"provider":        "GITHUB",
+							"dockerfile_path": "Dockerfile",
+						}}
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config:             testAccApplicationImageSourceConfig(testName, ""),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
 			},
 			{
 				Config:            testAccApplicationImageSourceConfig(testName, ""),
