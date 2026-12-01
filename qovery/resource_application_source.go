@@ -247,7 +247,9 @@ type applicationSourceConfig struct {
 }
 
 // validate checks that the application is built from Git or runs a registry image, and refuses
-// with an image the attributes the API refuses. Unknown values count as set.
+// with an image the attributes the API refuses. An unknown source skips the checks; an unknown
+// git_repository, build_mode, dockerfile_path, docker_target_build_stage or build_settings counts
+// as set, an unknown deployment_restrictions or auto_deploy as unset.
 func (c applicationSourceConfig) validate() diag.Diagnostics {
 	var diags diag.Diagnostics
 	if c.Source.IsUnknown() {

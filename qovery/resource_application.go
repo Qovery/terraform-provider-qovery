@@ -187,7 +187,7 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"source": applicationSourceResourceSchemaAttribute(),
 			"build_mode": schema.StringAttribute{
 				MarkdownDescription: "How Qovery builds the application: `DOCKER` builds the Dockerfile at `dockerfile_path`, `BUILDPACKS` detects the language with Cloud Native Buildpacks." +
-					applicationGitOnlyNote + "\n\t- Default: `" + applicationBuildModeDefault + "`, none on an application with `source.image`.",
+					applicationGitOnlyNote + applicationBuildModeDefaultNote,
 				Optional: true,
 				Computed: true,
 				// No static Default: an application with source.image has no build mode.

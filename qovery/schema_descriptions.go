@@ -107,6 +107,7 @@ const (
 	applicationGitOnlyNote           = " Only for an application with `git_repository`."
 	applicationAutoDeployImageNote   = " An application with `source.image` only accepts `false`: nothing redeploys it on a new tag."
 	applicationAutoDeployDefaultNote = "\n\t- Default: `true`, or `false` on an application with `source.image`."
+	applicationBuildModeDefaultNote  = "\n\t- Default: `DOCKER`, none on an application with `source.image`."
 )
 
 // Git repository and Docker build attributes of application, job, helm and terraform_service.
