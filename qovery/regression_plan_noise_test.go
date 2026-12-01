@@ -39,7 +39,9 @@ func preservesState(m planmodifier.Describer) bool {
 		jobIconUriDefaultModifier,
 		jobLifecycleTypeDefaultModifier,
 		clusterNodeSizingDefaultModifier,
-		containerAutoDeployDefaultModifier:
+		containerAutoDeployDefaultModifier,
+		applicationAutoDeployDefaultModifier,
+		applicationBuildModeDefaultModifier:
 		return true
 	}
 	return m.Description(context.Background()) == useStateForUnknownDescription
