@@ -63,6 +63,7 @@ data "qovery_application" "my_application" {
 - `name` (String) Name of the application.
 - `ports` (Attributes Set) Ports of the application. A publicly accessible port needs an `external_port`. (see [below for nested schema](#nestedatt--ports))
 - `secret_files` (Attributes Set) Secret files of the application, each mounted as a file. (see [below for nested schema](#nestedatt--secret_files))
+- `source` (Attributes) Source of the application image when Qovery does not build it from `git_repository`. (see [below for nested schema](#nestedatt--source))
 
 <a id="nestedatt--custom_domains"></a>
 ### Nested Schema for `custom_domains`
@@ -525,3 +526,20 @@ Read-Only:
 - `key` (String) Name of the secret.
 - `mount_path` (String) Path where the file is mounted.
 - `value` (String, Sensitive) Content of the file.
+
+
+<a id="nestedatt--source"></a>
+### Nested Schema for `source`
+
+Read-Only:
+
+- `image` (Attributes) Prebuilt image from a container registry. (see [below for nested schema](#nestedatt--source--image))
+
+<a id="nestedatt--source--image"></a>
+### Nested Schema for `source.image`
+
+Read-Only:
+
+- `image_name` (String) Name of the image, without the tag, for example `nginx` or `my-org/my-app`.
+- `registry_id` (String) ID of the `qovery_container_registry` the image is pulled from.
+- `tag` (String) Tag of the image, for example `v1.2.3`.

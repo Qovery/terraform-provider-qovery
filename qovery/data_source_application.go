@@ -85,7 +85,7 @@ func (r applicationDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 				Computed:            true,
 			},
 			"git_repository": schema.SingleNestedAttribute{
-				MarkdownDescription: "Git repository the application is built from.",
+				MarkdownDescription: applicationGitRepositoryDescription,
 				Computed:            true,
 				Attributes: map[string]schema.Attribute{
 					"url": schema.StringAttribute{
@@ -113,6 +113,7 @@ func (r applicationDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 					},
 				},
 			},
+			"source": applicationSourceDataSourceSchemaAttribute(),
 			"build_mode": schema.StringAttribute{
 				MarkdownDescription: "How Qovery builds the application: `DOCKER` or `BUILDPACKS`.",
 				Computed:            true,

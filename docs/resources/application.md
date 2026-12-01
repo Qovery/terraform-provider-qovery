@@ -1,6 +1,6 @@
 # qovery_application (Resource)
 
-Manages a Qovery application: a service Qovery builds from a git repository, with a Dockerfile or Buildpacks, and deploys to its environment.
+Manages a Qovery application: a service Qovery builds from a git repository, with a Dockerfile or Buildpacks, or runs from a container registry image, and deploys to its environment.
 
 
 ## Example
@@ -89,6 +89,30 @@ resource "qovery_application" "my_application" {
   ]
 
 }
+
+# An application can run a prebuilt image instead of building one from Git: set source.image
+# instead of git_repository. Changing from one to the other updates the application in place.
+resource "qovery_application" "my_image_application" {
+  environment_id = qovery_environment.my_environment.id
+  name           = "my-image-application"
+
+  source = {
+    image = {
+      registry_id = qovery_container_registry.my_container_registry.id
+      image_name  = "my-org/my-app"
+      tag         = "1.4.0"
+    }
+  }
+
+  ports = [
+    {
+      internal_port       = 8080
+      publicly_accessible = false
+    }
+  ]
+
+  healthchecks = {}
+}
 ```
 
 You can find complete examples within these repositories:
@@ -99,7 +123,6 @@ You can find complete examples within these repositories:
 ### Required
 
 - `environment_id` (String) ID of the environment. Changing it recreates the application.
-- `git_repository` (Attributes) Git repository the application is built from. (see [below for nested schema](#nestedatt--git_repository))
 - `healthchecks` (Attributes) Readiness, liveness and startup probes of the service. `healthchecks = {}` sets none; production workloads should set at least a readiness or a liveness probe. (see [below for nested schema](#nestedatt--healthchecks))
 - `name` (String) Name of the application.
 
@@ -108,22 +131,22 @@ You can find complete examples within these repositories:
 - `advanced_settings_json` (String) Advanced settings to override, as a JSON string built with `jsonencode()`. The [Qovery API documentation](https://api-doc.qovery.com/#tag/Applications/operation/getDefaultApplicationAdvancedSettings) lists them with their defaults. Terraform manages only the keys you set, and removing a key keeps its current value: see [Advanced settings](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/managing-changes#advanced-settings). The `build.*` keys are deprecated: setting one warns at plan time, and a future major release will reject them. Use the `build_settings` block instead, which cannot be combined with them.
 - `annotations_group_ids` (Set of String) IDs of the annotations groups applied to the application's pods. Omitting it detaches every annotations group.
 - `arguments` (List of String) Arguments that replace the `CMD` of the image. Omitting it sets none.
-- `auto_deploy` (Boolean) Whether Qovery redeploys the application on every new commit to its branch.
-	- Default: `true`.
+- `auto_deploy` (Boolean) Whether Qovery redeploys the application on every new commit to its branch. An application with `source.image` only accepts `false`: nothing redeploys it on a new tag.
+	- Default: `true`, or `false` on an application with `source.image`.
 - `auto_preview` (Boolean) Whether Qovery creates a preview environment with the application for each pull request.
 	- Default: `false`.
 - `autoscaling` (Attributes) Event-driven autoscaling with KEDA, which requires KEDA on the cluster. It adds to the CPU and memory autoscaling of `min_running_instances` and `max_running_instances`, and allows `min_running_instances = 0`. (see [below for nested schema](#nestedatt--autoscaling))
-- `build_mode` (String) How Qovery builds the application: `DOCKER` builds the Dockerfile at `dockerfile_path`, `BUILDPACKS` detects the language with Cloud Native Buildpacks.
-	- Default: `DOCKER`.
-- `build_settings` (Attributes) Build limits and options of the service. Terraform manages them only while the block is set: omitted settings plan their default, and removing the block resets them all. It conflicts with `build.*` keys in `advanced_settings_json`. (see [below for nested schema](#nestedatt--build_settings))
+- `build_mode` (String) How Qovery builds the application: `DOCKER` builds the Dockerfile at `dockerfile_path`, `BUILDPACKS` detects the language with Cloud Native Buildpacks. Only for an application with `git_repository`.
+	- Default: `DOCKER`, none on an application with `source.image`.
+- `build_settings` (Attributes) Build limits and options of the service. Terraform manages them only while the block is set: omitted settings plan their default, and removing the block resets them all. It conflicts with `build.*` keys in `advanced_settings_json`. Only for an application with `git_repository`. (see [below for nested schema](#nestedatt--build_settings))
 - `cpu` (Number) CPU of the application, in millicores (1000 = 1 vCPU).
 	- Must be: `>= 10`.
 	- Default: `500`.
 - `custom_domains` (Attributes Set) Custom domains of the application. Each one needs a CNAME record that points to its `validation_domain`. (see [below for nested schema](#nestedatt--custom_domains))
-- `deployment_restrictions` (Attributes Set) Deployment restrictions of the application: a new commit deploys it only if the files it changes pass them. Leaving it out deletes the rules Qovery holds for the application; `lifecycle { ignore_changes = [deployment_restrictions] }` keeps rules managed in the Qovery Console. (see [below for nested schema](#nestedatt--deployment_restrictions))
+- `deployment_restrictions` (Attributes Set) Deployment restrictions of the application: a new commit deploys it only if the files it changes pass them. Only for an application with `git_repository`. Leaving it out deletes the rules Qovery holds for the application; `lifecycle { ignore_changes = [deployment_restrictions] }` keeps rules managed in the Qovery Console. (see [below for nested schema](#nestedatt--deployment_restrictions))
 - `deployment_stage_id` (String) ID of the deployment stage of the service. Stages set the order in which the services of an environment deploy. Removing it keeps the service in its current stage, because Qovery cannot detach a service from its stage.
-- `docker_target_build_stage` (String) Stage of a multi-stage Dockerfile to build.
-- `dockerfile_path` (String) Path of the Dockerfile, relative to `root_path`, for example `Dockerfile`. Required when `build_mode` is `DOCKER`.
+- `docker_target_build_stage` (String) Stage of a multi-stage Dockerfile to build. Only for an application with `git_repository`.
+- `dockerfile_path` (String) Path of the Dockerfile, relative to `root_path`, for example `Dockerfile`. Required when `build_mode` is `DOCKER`. Only for an application with `git_repository`.
 - `entrypoint` (String) Command that replaces the `ENTRYPOINT` of the image.
 - `environment_variable_aliases` (Attributes Set) Environment variable aliases of the application. An alias gives an existing variable another name. (see [below for nested schema](#nestedatt--environment_variable_aliases))
 - `environment_variable_files` (Attributes Set) Environment variable files of the application, each mounted as a file. (see [below for nested schema](#nestedatt--environment_variable_files))
@@ -133,6 +156,7 @@ You can find complete examples within these repositories:
 	- Default: `0`.
 - `external_secret_files` (Attributes Set) External secret files of the application, read from an external secret manager and mounted as files. (see [below for nested schema](#nestedatt--external_secret_files))
 - `external_secrets` (Attributes Set) External secrets of the application, read from an external secret manager such as AWS Secrets Manager. (see [below for nested schema](#nestedatt--external_secrets))
+- `git_repository` (Attributes) Git repository the application is built from. Set either `git_repository` or `source.image`. (see [below for nested schema](#nestedatt--git_repository))
 - `icon_uri` (String) Icon of the application in the Qovery Console.
 	- Default: `app://qovery-console/application`.
 - `is_skipped` (Boolean) Whether environment-wide deployments skip the service. It stays in its deployment stage.
@@ -150,6 +174,7 @@ You can find complete examples within these repositories:
 - `secret_files` (Attributes Set) Secret files of the application, each mounted as a file. (see [below for nested schema](#nestedatt--secret_files))
 - `secret_overrides` (Attributes Set) Secret overrides of the application. An override replaces the value of a secret inherited from a broader scope. (see [below for nested schema](#nestedatt--secret_overrides))
 - `secrets` (Attributes List, Sensitive) Secrets of the application. Each entry sets `value` or `value_wo`, and each key appears once. (see [below for nested schema](#nestedatt--secrets))
+- `source` (Attributes) Source of the application image when Qovery does not build it from `git_repository`. Set either `git_repository` or `source.image`: changing from one to the other updates the application in place, keeping its id, domains and variables, and the next deployment uses the new source. (see [below for nested schema](#nestedatt--source))
 - `storage` (Attributes Set) Persistent volumes of the application. Their data survives restarts. (see [below for nested schema](#nestedatt--storage))
 
 ### Read-Only
@@ -158,22 +183,6 @@ You can find complete examples within these repositories:
 - `external_host` (String) Public host of the application. Set only when the application has a publicly accessible port.
 - `id` (String) ID of the application.
 - `internal_host` (String) Internal host of the application, reachable from the other services of the environment.
-
-<a id="nestedatt--git_repository"></a>
-### Nested Schema for `git_repository`
-
-Required:
-
-- `url` (String) URL of the git repository, for example `https://github.com/my-org/my-app.git`.
-
-Optional:
-
-- `branch` (String) Branch to build. When omitted, Qovery uses the repository's default branch, and removing it keeps the current branch.
-- `git_token_id` (String) ID of the `qovery_git_token` used to access a private repository.
-- `provider` (String) Git provider of the repository: `GITHUB`, `GITLAB` or `BITBUCKET`. Set it for a self-hosted instance (GitLab self-managed, GitHub Enterprise); when omitted, the provider is detected from a `github.com`, `gitlab.com` or `bitbucket.org` host. On those hosts it must match the host.
-- `root_path` (String) Directory of the repository to build from, for monorepos.
-	- Default: `/`.
-
 
 <a id="nestedatt--healthchecks"></a>
 ### Nested Schema for `healthchecks`
@@ -604,6 +613,22 @@ Read-Only:
 - `id` (String) ID of the external secret.
 
 
+<a id="nestedatt--git_repository"></a>
+### Nested Schema for `git_repository`
+
+Required:
+
+- `url` (String) URL of the git repository, for example `https://github.com/my-org/my-app.git`.
+
+Optional:
+
+- `branch` (String) Branch to build. When omitted, Qovery uses the repository's default branch, and removing it keeps the current branch.
+- `git_token_id` (String) ID of the `qovery_git_token` used to access a private repository.
+- `provider` (String) Git provider of the repository: `GITHUB`, `GITLAB` or `BITBUCKET`. Set it for a self-hosted instance (GitLab self-managed, GitHub Enterprise); when omitted, the provider is detected from a `github.com`, `gitlab.com` or `bitbucket.org` host. On those hosts it must match the host.
+- `root_path` (String) Directory of the repository to build from, for monorepos.
+	- Default: `/`.
+
+
 <a id="nestedatt--ports"></a>
 ### Nested Schema for `ports`
 
@@ -698,6 +723,24 @@ Optional:
 Read-Only:
 
 - `id` (String) ID of the secret.
+
+
+<a id="nestedatt--source"></a>
+### Nested Schema for `source`
+
+Required:
+
+- `image` (Attributes) Prebuilt image from a container registry. (see [below for nested schema](#nestedatt--source--image))
+
+<a id="nestedatt--source--image"></a>
+### Nested Schema for `source.image`
+
+Required:
+
+- `image_name` (String) Name of the image, without the tag, for example `nginx` or `my-org/my-app`.
+- `registry_id` (String) ID of the `qovery_container_registry` the image is pulled from.
+- `tag` (String) Tag of the image, for example `v1.2.3`.
+
 
 
 <a id="nestedatt--storage"></a>

@@ -20,6 +20,7 @@ type Application struct {
 	Name                         types.String              `tfsdk:"name"`
 	IconUri                      types.String              `tfsdk:"icon_uri"`
 	GitRepository                *ApplicationGitRepository `tfsdk:"git_repository"`
+	Source                       *ApplicationSource        `tfsdk:"source"`
 	BuildMode                    types.String              `tfsdk:"build_mode"`
 	DockerfilePath               types.String              `tfsdk:"dockerfile_path"`
 	CPU                          types.Int64               `tfsdk:"cpu"`
@@ -168,7 +169,7 @@ func (app Application) toCreateApplicationRequest(secretValuesWo writeOnlySecret
 		return nil, errors.Wrap(err, container.ErrInvalidUpsertRequest.Error())
 	}
 
-	gitRepository, err := app.GitRepository.toCreateRequest()
+	source, err := app.sourceOnCreate()
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +191,8 @@ func (app Application) toCreateApplicationRequest(secretValuesWo writeOnlySecret
 			MinRunningInstances:    ToInt32Pointer(app.MinRunningInstances),
 			MaxRunningInstances:    ToInt32Pointer(app.MaxRunningInstances),
 			AutoPreview:            *qovery.NewNullableBool(ToBoolPointer(app.AutoPreview)),
-			GitRepository:          gitRepository,
+			GitRepository:          source.GitRepository,
+			Source:                 source.Source,
 			Storage:                storage,
 			Ports:                  ports,
 			Entrypoint:             ToStringPointer(app.Entrypoint),
@@ -294,7 +296,7 @@ func (app Application) toUpdateApplicationRequest(state Application, secretValue
 		return nil, errors.Wrap(err, container.ErrInvalidUpsertRequest.Error())
 	}
 
-	gitRepository, err := app.GitRepository.toUpdateRequest()
+	source, err := app.sourceOnUpdate(state)
 	if err != nil {
 		return nil, err
 	}
@@ -302,6 +304,12 @@ func (app Application) toUpdateApplicationRequest(state Application, secretValue
 	autoscalingPolicy, err := toQoveryAutoscalingRequest(app.Autoscaling)
 	if err != nil {
 		return nil, err
+	}
+
+	priorBuildSettings := state.BuildSettings
+	if app.Source.image() != nil {
+		// The API refuses build_settings with an image, and drops them on a switch to one.
+		priorBuildSettings = types.ObjectNull(buildSettingsAttrTypes)
 	}
 
 	applicationEditRequest := qovery.ApplicationEditRequest{
@@ -315,7 +323,8 @@ func (app Application) toUpdateApplicationRequest(state Application, secretValue
 		MinRunningInstances:    ToInt32Pointer(app.MinRunningInstances),
 		MaxRunningInstances:    ToInt32Pointer(app.MaxRunningInstances),
 		AutoPreview:            ToBoolPointer(app.AutoPreview),
-		GitRepository:          gitRepository,
+		GitRepository:          source.GitRepository,
+		Source:                 source.Source,
 		Storage:                applicationStorageRequest,
 		Ports:                  ports,
 		Entrypoint:             ToStringPointer(app.Entrypoint),
@@ -326,7 +335,7 @@ func (app Application) toUpdateApplicationRequest(state Application, secretValue
 		LabelsGroups:           labelsGroups,
 		DockerTargetBuildStage: ToNullableString(app.DockerTargetBuildStage),
 		Autoscaling:            autoscalingPolicy,
-		BuildSettings:          buildSettingsRequest(app.BuildSettings, state.BuildSettings),
+		BuildSettings:          buildSettingsRequest(app.BuildSettings, priorBuildSettings),
 	}
 	return &client.ApplicationUpdateParams{
 		ApplicationEditRequest:           applicationEditRequest,
@@ -364,6 +373,7 @@ func convertResponseToApplication(ctx context.Context, state Application, app *c
 		MaxRunningInstances:          FromInt32Pointer(app.ApplicationResponse.MaxRunningInstances),
 		AutoPreview:                  FromBoolPointer(app.ApplicationResponse.AutoPreview),
 		GitRepository:                convertResponseToApplicationGitRepository(state.GitRepository, app.ApplicationResponse.GitRepository),
+		Source:                       applicationSourceFromAPI(app.ApplicationResponse.Source),
 		Storage:                      convertResponseToApplicationStorage(state.Storage, app.ApplicationResponse.Storage),
 		Ports:                        convertResponseToApplicationPorts(state.Ports, app.ApplicationResponse.Ports),
 		BuiltInEnvironmentVariables:  fromEnvironmentVariableList(app.ApplicationEnvironmentVariables, qovery.APIVARIABLESCOPEENUM_BUILT_IN, "BUILT_IN").toTerraformList(ctx),
@@ -418,14 +428,6 @@ func (repo ApplicationGitRepository) toCreateRequest() (qovery.ApplicationGitRep
 		GitTokenId: *qovery.NewNullableString(ToStringPointer(repo.GitTokenId)),
 		Provider:   provider,
 	}, nil
-}
-
-func (repo ApplicationGitRepository) toUpdateRequest() (*qovery.ApplicationGitRepositoryRequest, error) {
-	req, err := repo.toCreateRequest()
-	if err != nil {
-		return nil, err
-	}
-	return &req, nil
 }
 
 func convertResponseToApplicationGitRepository(state *ApplicationGitRepository, gitRepository *qovery.ApplicationGitRepository) *ApplicationGitRepository {

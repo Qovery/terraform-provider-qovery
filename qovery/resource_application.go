@@ -29,10 +29,11 @@ import (
 
 // Ensure provider defined types fully satisfy terraform framework interfaces.
 var (
-	_ resource.ResourceWithConfigure    = &applicationResource{}
-	_ resource.ResourceWithImportState  = applicationResource{}
-	_ resource.ResourceWithModifyPlan   = applicationResource{}
-	_ resource.ResourceWithUpgradeState = applicationResource{}
+	_ resource.ResourceWithConfigure        = &applicationResource{}
+	_ resource.ResourceWithConfigValidators = applicationResource{}
+	_ resource.ResourceWithImportState      = applicationResource{}
+	_ resource.ResourceWithModifyPlan       = applicationResource{}
+	_ resource.ResourceWithUpgradeState     = applicationResource{}
 )
 
 var (
@@ -111,10 +112,12 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 	storages := storageDescriptions("application")
 	customDomains := customDomainDescriptions("application")
 	restrictions := deploymentRestrictionDescriptions("application")
+	buildSettings := buildSettingsResourceSchemaAttributes()
+	buildSettings.MarkdownDescription += applicationGitOnlyNote
 
 	resp.Schema = schema.Schema{
 		Version:             2,
-		MarkdownDescription: "Manages a Qovery application: a service Qovery builds from a git repository, with a Dockerfile or Buildpacks, and deploys to its environment.",
+		MarkdownDescription: "Manages a Qovery application: a service Qovery builds from a git repository, with a Dockerfile or Buildpacks, or runs from a container registry image, and deploys to its environment.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: idDescription("application"),
@@ -142,8 +145,8 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Default:             stringdefault.StaticString(applicationIconURIDefault),
 			},
 			"git_repository": schema.SingleNestedAttribute{
-				MarkdownDescription: "Git repository the application is built from.",
-				Required:            true,
+				MarkdownDescription: applicationGitRepositoryDescription + " Set either `git_repository` or `source.image`.",
+				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"url": schema.StringAttribute{
 						MarkdownDescription: gitRepositoryURLDescription,
@@ -181,20 +184,22 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 					},
 				},
 			},
+			"source": applicationSourceResourceSchemaAttribute(),
 			"build_mode": schema.StringAttribute{
-				MarkdownDescription: descriptions.NewStringDefaultDescription(
-					"How Qovery builds the application: `DOCKER` builds the Dockerfile at `dockerfile_path`, `BUILDPACKS` detects the language with Cloud Native Buildpacks.",
-					applicationBuildModeDefault,
-				),
+				MarkdownDescription: "How Qovery builds the application: `DOCKER` builds the Dockerfile at `dockerfile_path`, `BUILDPACKS` detects the language with Cloud Native Buildpacks." +
+					applicationGitOnlyNote + "\n\t- Default: `" + applicationBuildModeDefault + "`, none on an application with `source.image`.",
 				Optional: true,
 				Computed: true,
-				Default:  stringdefault.StaticString(applicationBuildModeDefault),
+				// No static Default: an application with source.image has no build mode.
+				PlanModifiers: []planmodifier.String{
+					ApplicationBuildModeDefault(),
+				},
 				Validators: []validator.String{
 					validators.NewStringEnumValidator(applicationBuildModes),
 				},
 			},
 			"dockerfile_path": schema.StringAttribute{
-				MarkdownDescription: dockerfilePathDescription + " Required when `build_mode` is `DOCKER`.",
+				MarkdownDescription: dockerfilePathDescription + " Required when `build_mode` is `DOCKER`." + applicationGitOnlyNote,
 				Optional:            true,
 			},
 			"cpu": schema.Int64Attribute{
@@ -243,7 +248,7 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				},
 			},
 			"autoscaling":    autoscalingResourceSchema(),
-			"build_settings": buildSettingsResourceSchemaAttributes(),
+			"build_settings": buildSettings,
 			"auto_preview": schema.BoolAttribute{
 				MarkdownDescription: descriptions.NewBoolDefaultDescription(autoPreviewDescription("application"), applicationAutoPreviewDefault),
 				Optional:            true,
@@ -587,13 +592,16 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				},
 			},
 			"auto_deploy": schema.BoolAttribute{
-				MarkdownDescription: descriptions.NewBoolDefaultDescription(applicationAutoDeployDescription, serviceAutoDeployDefault),
+				MarkdownDescription: applicationAutoDeployDescription + applicationAutoDeployImageNote + applicationAutoDeployDefaultNote,
 				Optional:            true,
 				Computed:            true,
-				Default:             booldefault.StaticBool(serviceAutoDeployDefault),
+				// No static Default: an omitted auto_deploy defaults to false with source.image.
+				PlanModifiers: []planmodifier.Bool{
+					ApplicationAutoDeployDefault(),
+				},
 			},
 			"deployment_restrictions": schema.SetNestedAttribute{
-				MarkdownDescription: restrictions.List + restrictions.Removal,
+				MarkdownDescription: restrictions.List + applicationGitOnlyNote + restrictions.Removal,
 				Optional:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -629,11 +637,15 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Validators:          []validator.Set{validators.NewUUIDValidator()},
 			},
 			"docker_target_build_stage": schema.StringAttribute{
-				MarkdownDescription: dockerTargetBuildStageDescription,
+				MarkdownDescription: dockerTargetBuildStageDescription + applicationGitOnlyNote,
 				Optional:            true,
 			},
 		},
 	}
+}
+
+func (r applicationResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{applicationSourceValidator{}}
 }
 
 // Create qovery application resource
