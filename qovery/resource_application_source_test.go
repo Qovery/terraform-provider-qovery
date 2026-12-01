@@ -287,11 +287,12 @@ func TestApplicationToUpdateRequest_Source(t *testing.T) {
 		ExpectSource any
 		ExpectGit    bool
 		ExpectBody   string
+		ExpectSwitch bool
 	}{
 		{TestName: "git_edit_sends_the_v1_11_0_body", Plan: gitPlan, State: gitState, ExpectGit: true, ExpectBody: testGitApplicationEditBodyV1_11_0},
-		{TestName: "switch_to_image_sends_source_image", Plan: imagePlan, State: gitState, ExpectSource: imageSource},
+		{TestName: "switch_to_image_sends_source_image", Plan: imagePlan, State: gitState, ExpectSource: imageSource, ExpectSwitch: true},
 		{TestName: "image_edit_sends_source_image", Plan: imagePlan, State: imageState, ExpectSource: imageSource},
-		{TestName: "switch_back_to_git_sends_source_git_repository", Plan: gitPlan, State: imageState, ExpectSource: map[string]any{
+		{TestName: "switch_back_to_git_sends_source_git_repository", Plan: gitPlan, State: imageState, ExpectSwitch: true, ExpectSource: map[string]any{
 			"git_repository": map[string]any{
 				"url":                       testGitURL,
 				"branch":                    "main",
@@ -309,6 +310,7 @@ func TestApplicationToUpdateRequest_Source(t *testing.T) {
 			t.Parallel()
 			request, err := tc.Plan(t).toUpdateApplicationRequest(tc.State(t), nil)
 			require.NoError(t, err)
+			assert.Equal(t, tc.ExpectSwitch, request.SwitchesSource)
 
 			body := testJSONFields(t, request.ApplicationEditRequest)
 			assert.Equal(t, tc.ExpectSource, body["source"])
@@ -362,6 +364,38 @@ const testGitApplicationEditBodyV1_11_0 = `{
   "ports": [],
   "storage": []
 }`
+
+// TestApplicationSwitchKeepingAutoPreview_AppliedMatchesPlan replays a switch to an image that keeps
+// auto_preview = true: the update sends it, flagged as a switch, and the state stored from the
+// edit that re-applied it matches the plan.
+func TestApplicationSwitchKeepingAutoPreview_AppliedMatchesPlan(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r := applicationResource{}
+	s := testResourceSchema(t, r)
+
+	stateAttrs := testValueAttributes(t, testGitApplicationState(t))
+	stateAttrs["auto_preview"] = tftypes.NewValue(tftypes.Bool, true)
+	prior := tftypes.NewValue(testResourceType(r), stateAttrs)
+	config := testImageApplicationConfig(map[string]tftypes.Value{"auto_preview": tftypes.NewValue(tftypes.Bool, true)})
+	resp := planTestResource(t, r, "qovery_application", prior, testResourceValue(r, config))
+	requireNoPlanErrors(t, resp)
+	plannedValue := plannedTestResource(t, r, resp)
+
+	plan := testApplicationFrom(t, plannedValue)
+	request, err := plan.toUpdateApplicationRequest(testApplicationFrom(t, prior), nil)
+	require.NoError(t, err)
+	assert.True(t, request.SwitchesSource)
+	assert.Equal(t, new(true), request.ApplicationEditRequest.AutoPreview)
+
+	reapplied := testImageApplicationResponse(testApplicationImageTag)
+	reapplied.ApplicationResponse.AutoPreview = new(true)
+	state := tfsdk.State{Schema: s}
+	diags := state.Set(ctx, convertResponseToApplication(ctx, plan, reapplied))
+	require.False(t, diags.HasError(), diags)
+	requireAppliedMatchesPlan(t, plannedValue, state.Raw)
+	assert.Equal(t, tftypes.NewValue(tftypes.Bool, true), testValueAttributes(t, state.Raw)["auto_preview"])
+}
 
 func TestConvertResponseToApplication_ImageSource(t *testing.T) {
 	t.Parallel()

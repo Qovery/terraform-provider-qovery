@@ -354,6 +354,7 @@ func (app Application) toUpdateApplicationRequest(state Application, secretValue
 		ApplicationDeploymentStageID:     ToString(app.DeploymentStageId),
 		ApplicationIsSkipped:             ToBool(app.IsSkipped),
 		AdvancedSettingsJson:             ToString(app.AdvancedSettingsJson),
+		SwitchesSource:                   (app.Source.image() != nil) != (state.Source.image() != nil),
 	}, nil
 }
 

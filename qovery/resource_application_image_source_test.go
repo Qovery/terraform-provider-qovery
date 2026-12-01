@@ -70,6 +70,10 @@ func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 		PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(applicationImageSourceAddress, plancheck.ResourceActionUpdate)},
 		PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 	}
+	// q-core turns auto_preview off on a switch: the provider sends it again, so the plan stays empty.
+	keepsAutoPreview := `
+  auto_preview = true`
+	autoPreviewOn := resource.TestCheckResourceAttr(applicationImageSourceAddress, "auto_preview", "true")
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -77,17 +81,18 @@ func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 		CheckDestroy:             testAccQoveryApplicationDestroy(applicationImageSourceAddress),
 		Steps: []resource.TestStep{
 			{
-				Config:            testAccApplicationGitSourceConfig(testName),
+				Config:            testAccApplicationGitSourceConfig(testName, keepsAutoPreview),
 				ConfigPlanChecks:  testAccEmptyPlanAfterApply,
 				ConfigStateChecks: keepsID(),
-				Check:             testAccApplicationBuildsFromGit(),
+				Check:             resource.ComposeAggregateTestCheckFunc(testAccApplicationBuildsFromGit(), autoPreviewOn),
 			},
 			{
-				Config:            testAccApplicationImageSourceConfig(testName, ""),
+				Config:            testAccApplicationImageSourceConfig(testName, keepsAutoPreview),
 				ConfigPlanChecks:  inPlaceUpdate,
 				ConfigStateChecks: keepsID(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccApplicationRunsImage(),
+					autoPreviewOn,
 					testAccCaptureResourceID(applicationImageSourceAddress, &applicationID),
 				),
 			},
@@ -109,15 +114,15 @@ func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 						t.Fatal(err)
 					}
 				},
-				Config:             testAccApplicationImageSourceConfig(testName, ""),
+				Config:             testAccApplicationImageSourceConfig(testName, keepsAutoPreview),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: true,
 			},
 			{
-				Config:            testAccApplicationImageSourceConfig(testName, ""),
+				Config:            testAccApplicationImageSourceConfig(testName, keepsAutoPreview),
 				ConfigPlanChecks:  inPlaceUpdate,
 				ConfigStateChecks: keepsID(),
-				Check:             testAccApplicationRunsImage(),
+				Check:             resource.ComposeAggregateTestCheckFunc(testAccApplicationRunsImage(), autoPreviewOn),
 			},
 			{
 				ResourceName:      applicationImageSourceAddress,
@@ -125,13 +130,13 @@ func TestAcc_ApplicationSwitchToImageSourceAndBack(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config:            testAccApplicationGitSourceConfig(testName),
+				Config:            testAccApplicationGitSourceConfig(testName, keepsAutoPreview),
 				ConfigPlanChecks:  inPlaceUpdate,
 				ConfigStateChecks: keepsID(),
-				Check:             testAccApplicationBuildsFromGit(),
+				Check:             resource.ComposeAggregateTestCheckFunc(testAccApplicationBuildsFromGit(), autoPreviewOn),
 			},
 			{
-				Config:   testAccApplicationGitSourceConfig(testName),
+				Config:   testAccApplicationGitSourceConfig(testName, keepsAutoPreview),
 				PlanOnly: true,
 			},
 		},
@@ -185,7 +190,7 @@ resource "qovery_application" "test" {
 	)
 }
 
-func testAccApplicationGitSourceConfig(testName string) string {
+func testAccApplicationGitSourceConfig(testName string, attributes string) string {
 	return fmt.Sprintf(`
 %s
 
@@ -201,9 +206,9 @@ resource "qovery_application" "test" {
     branch = "%s"
     git_token_id = "%s"
   }
-  dockerfile_path = "Dockerfile"
+  dockerfile_path = "Dockerfile"%s
   healthchecks = {}
 }
-`, testAccEnvironmentDefaultConfig(testName), testAccContainerRegistryDefaultConfig(testName), generateTestName(testName), applicationRepositoryURL, applicationBranch, getTestQoverySandboxGitTokenID(),
+`, testAccEnvironmentDefaultConfig(testName), testAccContainerRegistryDefaultConfig(testName), generateTestName(testName), applicationRepositoryURL, applicationBranch, getTestQoverySandboxGitTokenID(), attributes,
 	)
 }

@@ -70,6 +70,7 @@ type ApplicationUpdateParams struct {
 	AdvancedSettingsJson             string
 	DeploymentRestrictionsDiff       deploymentrestriction.ServiceDeploymentRestrictionsDiff
 	DockerTargetBuildStage           *string
+	SwitchesSource                   bool
 	ExternalSecretsDiff              variable.ExternalSecretDiffRequest
 	ExternalSecretFilesDiff          variable.ExternalSecretFileDiffRequest
 }
@@ -221,12 +222,9 @@ func (c *Client) UpdateApplication(ctx context.Context, applicationID string, pa
 		return nil, apierrors.NewUpdateError(apierrors.APIResourceApplication, applicationID, nil, err)
 	}
 
-	application, res, err := c.api.ApplicationMainCallsAPI.
-		EditApplication(ctx, applicationID).
-		ApplicationEditRequest(params.ApplicationEditRequest).
-		Execute()
-	if err != nil || res.StatusCode >= 400 {
-		return nil, apierrors.NewUpdateError(apierrors.APIResourceApplication, applicationID, res, err)
+	application, apiErr := c.editApplication(ctx, applicationID, params.ApplicationEditRequest, params.SwitchesSource)
+	if apiErr != nil {
+		return nil, apiErr
 	}
 
 	// Attach service to deployment stage
@@ -262,6 +260,38 @@ func (c *Client) UpdateApplication(ctx context.Context, applicationID string, pa
 		params.ExternalSecretsDiff,
 		params.ExternalSecretFilesDiff,
 	)
+}
+
+// editApplication sends the edit, then sends it again when it switched the source and q-core reset
+// auto_preview or auto_deploy: on a switch, q-core counts a flag equal to its stored value as left
+// out, and it applies the flag on any other edit.
+func (c *Client) editApplication(ctx context.Context, applicationID string, request qovery.ApplicationEditRequest, switchesSource bool) (*qovery.Application, *apierrors.APIError) {
+	application, res, err := c.api.ApplicationMainCallsAPI.EditApplication(ctx, applicationID).ApplicationEditRequest(request).Execute()
+	if err != nil || res.StatusCode >= 400 {
+		return nil, apierrors.NewUpdateError(apierrors.APIResourceApplication, applicationID, res, err)
+	}
+	if !switchesSource || !flagsResetBySwitch(request, application) {
+		return application, nil
+	}
+
+	// The first edit created the new volumes and ports: send them with their ids so none is added twice.
+	request.Storage = make([]qovery.ServiceStorageRequestStorageInner, 0, len(application.Storage))
+	for _, s := range application.Storage {
+		request.Storage = append(request.Storage, qovery.ServiceStorageRequestStorageInner{Id: &s.Id, Type: s.Type, Size: s.Size, MountPoint: s.MountPoint})
+	}
+	request.Ports = application.Ports
+	application, res, err = c.api.ApplicationMainCallsAPI.EditApplication(ctx, applicationID).ApplicationEditRequest(request).Execute()
+	if err != nil || res.StatusCode >= 400 {
+		return nil, apierrors.NewUpdateError(apierrors.APIResourceApplication, applicationID, res, err)
+	}
+	return application, nil
+}
+
+func flagsResetBySwitch(request qovery.ApplicationEditRequest, switched *qovery.Application) bool {
+	autoPreviewReset := request.AutoPreview != nil && *request.AutoPreview != switched.GetAutoPreview()
+	autoDeploy := request.AutoDeploy.Get()
+	autoDeployReset := autoDeploy != nil && *autoDeploy != switched.GetAutoDeploy()
+	return autoPreviewReset || autoDeployReset
 }
 
 func (c *Client) DeleteApplication(ctx context.Context, applicationID string) *apierrors.APIError {
