@@ -56,6 +56,11 @@ func TestAcc_ApplicationCreateWithImageSource(t *testing.T) {
   auto_deploy = true`),
 				ExpectError: regexp.MustCompile("auto_deploy needs git_repository"),
 			},
+			// The post-test destroy runs with the last configuration, which must be valid.
+			{
+				Config:   testAccApplicationImageSourceConfig(testName, ""),
+				PlanOnly: true,
+			},
 		},
 	})
 }
