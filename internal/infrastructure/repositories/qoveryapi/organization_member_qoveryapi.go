@@ -95,7 +95,7 @@ func (a organizationMemberQoveryAPI) Update(ctx context.Context, organizationID 
 		EditOrganizationMemberRole(ctx, organizationID).
 		MemberRoleUpdateRequest(qovery.MemberRoleUpdateRequest{
 			UserId: *current.UserID,
-			RoleId: request.RoleID,
+			RoleId: &request.RoleID,
 		}).
 		Execute()
 	if err != nil || resp.StatusCode >= 300 {
