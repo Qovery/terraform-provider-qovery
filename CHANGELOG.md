@@ -14,6 +14,19 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+### Added
+
+- `qovery_application` can run a prebuilt image from a container registry: set `source.image`
+  (`registry_id`, `image_name`, `tag`) instead of `git_repository`. Changing from one to the
+  other updates the application in place, keeping its id, domains and variables, and the next
+  deployment uses the new source. Qovery turns `auto_preview` off on such a switch: the provider
+  sets it back with a second update, so previews stay off until that update lands. The plan
+  rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`,
+  `deployment_restrictions` and `auto_deploy = true` next to `source.image`, and `auto_deploy`
+  defaults to `false` there: nothing redeploys an image application on a new tag.
+  Configurations and state written by earlier releases plan no change. The
+  `qovery_application` data source reports `source`. (QOV-2738)
+
 ## [1.11.0] - 2026-11-25
 
 ### Added

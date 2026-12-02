@@ -75,7 +75,6 @@ func TestServiceSchemaDefaults(t *testing.T) {
 		Expect   attr.Value
 	}{
 		{TestName: "application_icon_uri", Resource: application, Path: path.Root("icon_uri"), Expect: types.StringValue("app://qovery-console/application")},
-		{TestName: "application_auto_deploy", Resource: application, Path: path.Root("auto_deploy"), Expect: types.BoolValue(true)},
 		{TestName: "application_auto_preview", Resource: application, Path: path.Root("auto_preview"), Expect: types.BoolValue(false)},
 		{TestName: "application_ephemeral_storage", Resource: application, Path: path.Root("ephemeral_storage"), Expect: types.Int64Value(0)},
 		{TestName: "container_icon_uri", Resource: container, Path: path.Root("icon_uri"), Expect: types.StringValue("app://qovery-console/container")},
@@ -115,6 +114,8 @@ func TestServiceSchemaExceptionsKeepNoDefault(t *testing.T) {
 	}{
 		{TestName: "job_icon_uri_depends_on_the_schedule", Resource: jobResource{}, Path: path.Root("icon_uri")},
 		{TestName: "container_auto_deploy_depends_on_the_source", Resource: containerResource{}, Path: path.Root("auto_deploy")},
+		{TestName: "application_auto_deploy_depends_on_the_source", Resource: applicationResource{}, Path: path.Root("auto_deploy")},
+		{TestName: "application_build_mode_depends_on_the_source", Resource: applicationResource{}, Path: path.Root("build_mode")},
 		{TestName: "application_ports_name_derives_from_the_port", Resource: applicationResource{}, Path: path.Root("ports").AtListIndex(0).AtName("name")},
 		{TestName: "application_deployment_stage_id", Resource: applicationResource{}, Path: path.Root("deployment_stage_id")},
 		{TestName: "application_git_repository_branch", Resource: applicationResource{}, Path: path.Root("git_repository").AtName("branch")},

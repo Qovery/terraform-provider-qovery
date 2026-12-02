@@ -97,6 +97,19 @@ const (
 
 const applicationAutoDeployDescription = "Whether Qovery redeploys the application on every new commit to its branch."
 
+// Registry image source of qovery_application. An application switches between its Git repository
+// and a registry image in place.
+const (
+	applicationGitRepositoryDescription = "Git repository the application is built from."
+	applicationSourceDescription        = "Source of the application image when Qovery does not build it from `git_repository`."
+	applicationSourceWriteNote          = " Set either `git_repository` or `source.image`: changing from one to the other updates the application in place, " +
+		"keeping its id, domains and variables, and the next deployment uses the new source."
+	applicationGitOnlyNote           = " Only for an application with `git_repository`."
+	applicationAutoDeployImageNote   = " An application with `source.image` only accepts `false`: nothing redeploys it on a new tag."
+	applicationAutoDeployDefaultNote = "\n\t- Default: `true`, or `false` on an application with `source.image`."
+	applicationBuildModeDefaultNote  = "\n\t- Default: `DOCKER`, none on an application with `source.image`."
+)
+
 // Git repository and Docker build attributes of application, job, helm and terraform_service.
 const (
 	gitRepositoryURLDescription      = "URL of the git repository, for example `https://github.com/my-org/my-app.git`."

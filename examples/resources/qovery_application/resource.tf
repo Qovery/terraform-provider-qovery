@@ -79,3 +79,27 @@ resource "qovery_application" "my_application" {
   ]
 
 }
+
+# An application can run a prebuilt image instead of building one from Git: set source.image
+# instead of git_repository. Changing from one to the other updates the application in place.
+resource "qovery_application" "my_image_application" {
+  environment_id = qovery_environment.my_environment.id
+  name           = "my-image-application"
+
+  source = {
+    image = {
+      registry_id = qovery_container_registry.my_container_registry.id
+      image_name  = "my-org/my-app"
+      tag         = "1.4.0"
+    }
+  }
+
+  ports = [
+    {
+      internal_port       = 8080
+      publicly_accessible = false
+    }
+  ]
+
+  healthchecks = {}
+}
