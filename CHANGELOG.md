@@ -14,6 +14,8 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-02
+
 ### Added
 
 - `qovery_application` can run a prebuilt image from a container registry: set `source.image`
@@ -25,7 +27,7 @@ explained in the matching upgrade guide.
   `deployment_restrictions` and `auto_deploy = true` next to `source.image`, and `auto_deploy`
   defaults to `false` there: nothing redeploys an image application on a new tag.
   Configurations and state written by earlier releases plan no change. The
-  `qovery_application` data source reports `source`. (QOV-2738)
+  `qovery_application` data source reports `source`. (QOV-2738, #684)
 
 ## [1.11.0] - 2026-11-25
 
@@ -710,7 +712,8 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.8.0...v1.9.0
