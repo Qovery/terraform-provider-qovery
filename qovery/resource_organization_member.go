@@ -209,6 +209,16 @@ func (r organizationMemberResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
+	// Only the attribute holding the roles changes (role_id to role_ids, or back; also the first
+	// plan after an import, which fills role_ids whatever the config uses): the member keeps its
+	// roles, so nothing is sent. An update would re-send a pending invitation, which changes id.
+	if state.sameRolesAs(plan) {
+		state.RoleId = plan.RoleId
+		state.RoleIds = plan.RoleIds
+		resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+		return
+	}
+
 	// Update the member role
 	domainMember, err := r.service.Update(ctx, state.OrganizationId.ValueString(), state.Email.ValueString(), plan.toUpdateRoleRequest())
 	if err != nil {

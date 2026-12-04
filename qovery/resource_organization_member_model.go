@@ -1,6 +1,8 @@
 package qovery
 
 import (
+	"slices"
+
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/member"
@@ -25,6 +27,14 @@ func (m OrganizationMember) roleIDs() []string {
 		return []string{ToString(m.RoleId)}
 	}
 	return nil
+}
+
+// sameRolesAs tells whether both members hold the same roles, whichever attribute sets them.
+func (m OrganizationMember) sameRolesAs(other OrganizationMember) bool {
+	mine, theirs := m.roleIDs(), other.roleIDs()
+	slices.Sort(mine)
+	slices.Sort(theirs)
+	return slices.Equal(mine, theirs)
 }
 
 // roleFieldsInUse tells which role attributes the config owns. The two are mutually exclusive:
