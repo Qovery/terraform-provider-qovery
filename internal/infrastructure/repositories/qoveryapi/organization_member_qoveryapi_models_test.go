@@ -51,6 +51,7 @@ func TestNewDomainMemberFromInvite(t *testing.T) {
 		assert.Equal(t, testConvOrganizationID, res.OrganizationID.String())
 		assert.Equal(t, invite.Email, res.Email)
 		assert.Equal(t, &roleID, res.RoleID)
+		assert.Equal(t, []string{roleID}, res.RoleIDs)
 		assert.Nil(t, res.UserID)
 		assert.Equal(t, member.StatusPending, res.InvitationStatus)
 	})
@@ -63,6 +64,17 @@ func TestNewDomainMemberFromInvite(t *testing.T) {
 		res, err := newDomainMemberFromInvite(testConvOrganizationID, &legacy, &requested)
 		assert.NoError(t, err)
 		assert.Equal(t, &requested, res.RoleID)
+		assert.Equal(t, []string{requested}, res.RoleIDs)
+	})
+
+	t.Run("no role at all leaves the roles empty", func(t *testing.T) {
+		t.Parallel()
+		legacy := *invite
+		legacy.RoleId = nil
+		res, err := newDomainMemberFromInvite(testConvOrganizationID, &legacy, nil)
+		assert.NoError(t, err)
+		assert.Nil(t, res.RoleID)
+		assert.Nil(t, res.RoleIDs)
 	})
 
 	t.Run("expired invite keeps expired status", func(t *testing.T) {
@@ -101,6 +113,42 @@ func TestNewDomainMemberFromQoveryMember(t *testing.T) {
 		assert.NotNil(t, res.UserID)
 		assert.Equal(t, "github|12345", *res.UserID)
 		assert.Equal(t, &roleID, res.RoleID)
+		assert.Equal(t, []string{roleID}, res.RoleIDs)
 		assert.Equal(t, member.StatusAccepted, res.InvitationStatus)
+	})
+
+	t.Run("several roles, first one first", func(t *testing.T) {
+		t.Parallel()
+		secondRoleID := "21234567-8901-2345-6789-012345678901"
+		multi := apiMember
+		multi.Roles = []qovery.MemberRole{
+			{Id: roleID, Name: "devops"},
+			{Id: secondRoleID, Name: "custom"},
+		}
+		res, err := newDomainMemberFromQoveryMember(testConvOrganizationID, multi)
+		assert.NoError(t, err)
+		assert.Equal(t, &roleID, res.RoleID)
+		assert.Equal(t, []string{roleID, secondRoleID}, res.RoleIDs)
+	})
+
+	t.Run("roles without role id uses the first role", func(t *testing.T) {
+		t.Parallel()
+		multi := apiMember
+		multi.RoleId = nil
+		multi.Roles = []qovery.MemberRole{{Id: roleID, Name: "devops"}}
+		res, err := newDomainMemberFromQoveryMember(testConvOrganizationID, multi)
+		assert.NoError(t, err)
+		assert.Equal(t, &roleID, res.RoleID)
+		assert.Equal(t, []string{roleID}, res.RoleIDs)
+	})
+
+	t.Run("no role at all leaves the roles empty", func(t *testing.T) {
+		t.Parallel()
+		none := apiMember
+		none.RoleId = nil
+		res, err := newDomainMemberFromQoveryMember(testConvOrganizationID, none)
+		assert.NoError(t, err)
+		assert.Nil(t, res.RoleID)
+		assert.Nil(t, res.RoleIDs)
 	})
 }

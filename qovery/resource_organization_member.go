@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/member"
@@ -18,8 +21,10 @@ import (
 
 // Ensure provider defined types fully satisfy terraform framework interfaces.
 var (
-	_ resource.ResourceWithConfigure   = &organizationMemberResource{}
-	_ resource.ResourceWithImportState = organizationMemberResource{}
+	_ resource.ResourceWithConfigure        = &organizationMemberResource{}
+	_ resource.ResourceWithImportState      = organizationMemberResource{}
+	_ resource.ResourceWithConfigValidators = organizationMemberResource{}
+	_ resource.ResourceWithModifyPlan       = organizationMemberResource{}
 )
 
 type organizationMemberResource struct {
@@ -77,9 +82,20 @@ func (r organizationMemberResource) Schema(_ context.Context, _ resource.SchemaR
 				},
 			},
 			"role_id": schema.StringAttribute{
-				MarkdownDescription: organizationMemberRoleIDDescription + " Changing it on a pending invitation re-sends the invitation, which changes `id`.",
-				Required:            true,
-				Validators:          []validator.String{validators.NewUUIDValidator()},
+				MarkdownDescription: organizationMemberRoleIDDescription + " Changing it on a pending invitation re-sends the invitation, which changes `id`. Exactly one of `role_id` and `role_ids` is required. " +
+					"With `role_id` the member holds this single role, and roles added outside Terraform are not reported: use `role_ids` to track them.",
+				Optional:   true,
+				Validators: []validator.String{validators.NewUUIDValidator()},
+			},
+			"role_ids": schema.SetAttribute{
+				MarkdownDescription: organizationMemberRoleIDsDescription + " Exactly one of `role_id` and `role_ids` is required. " +
+					"A pending invitation carries a single role: give several roles once the invitation is accepted. Changing the role of a pending invitation re-sends it, which changes `id`.",
+				ElementType: types.StringType,
+				Optional:    true,
+				Validators: []validator.Set{
+					setvalidator.SizeBetween(1, member.MaxMemberRoles),
+					validators.NewUUIDValidator(),
+				},
 			},
 			"user_id": schema.StringAttribute{
 				MarkdownDescription: organizationMemberUserIDDescription,
@@ -93,6 +109,43 @@ func (r organizationMemberResource) Schema(_ context.Context, _ resource.SchemaR
 	}
 }
 
+// ConfigValidators requires exactly one of the role attributes.
+func (r organizationMemberResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		resourcevalidator.ExactlyOneOf(
+			path.MatchRoot("role_id"),
+			path.MatchRoot("role_ids"),
+		),
+	}
+}
+
+// ModifyPlan rejects several roles on a member that has not accepted its invitation yet: the
+// invitation API carries a single role, so the plan would fail at apply.
+func (r organizationMemberResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return // destroy
+	}
+
+	var plan OrganizationMember
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() || len(plan.roleIDs()) <= 1 {
+		return
+	}
+
+	pending := true // a new member is invited first
+	if !req.State.Raw.IsNull() {
+		var state OrganizationMember
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		pending = state.InvitationStatus.ValueString() != member.StatusAccepted
+	}
+	if pending {
+		resp.Diagnostics.AddAttributeError(path.Root("role_ids"), "Several roles on a pending invitation", member.ErrMultipleRolesOnInvitation.Error())
+	}
+}
+
 // Create qovery organization member resource
 func (r organizationMemberResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	// Retrieve values from plan
@@ -103,14 +156,20 @@ func (r organizationMemberResource) Create(ctx context.Context, req resource.Cre
 	}
 
 	// Invite the member
-	domainMember, err := r.service.Create(ctx, plan.OrganizationId.ValueString(), plan.toInviteRequest())
+	inviteRequest, err := plan.toInviteRequest()
+	if err != nil {
+		resp.Diagnostics.AddError("Error on organization member create", err.Error())
+		return
+	}
+	domainMember, err := r.service.Create(ctx, plan.OrganizationId.ValueString(), inviteRequest)
 	if err != nil {
 		resp.Diagnostics.AddError("Error on organization member create", err.Error())
 		return
 	}
 
 	// Initialize state values
-	state := convertDomainMemberToOrganizationMember(*domainMember, plan.Email)
+	withRoleID, withRoleIDs := plan.roleFieldsInUse()
+	state := convertDomainMemberToOrganizationMember(*domainMember, plan.Email, withRoleID, withRoleIDs)
 	tflog.Trace(ctx, "created organization member", map[string]any{"organization_member_id": state.ID.ValueString()})
 
 	// Set state
@@ -132,7 +191,8 @@ func (r organizationMemberResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	state = convertDomainMemberToOrganizationMember(*domainMember, state.Email)
+	withRoleID, withRoleIDs := state.roleFieldsInUse()
+	state = convertDomainMemberToOrganizationMember(*domainMember, state.Email, withRoleID, withRoleIDs)
 	tflog.Trace(ctx, "read organization member", map[string]any{"organization_member_id": state.ID.ValueString()})
 
 	// Set state
@@ -149,6 +209,16 @@ func (r organizationMemberResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
+	// Only the attribute holding the roles changes (role_id to role_ids, or back; also the first
+	// plan after an import, which fills role_ids whatever the config uses): the member keeps its
+	// roles, so nothing is sent. An update would re-send a pending invitation, which changes id.
+	if state.keepsRolesWith(plan) {
+		state.RoleId = plan.RoleId
+		state.RoleIds = plan.RoleIds
+		resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+		return
+	}
+
 	// Update the member role
 	domainMember, err := r.service.Update(ctx, state.OrganizationId.ValueString(), state.Email.ValueString(), plan.toUpdateRoleRequest())
 	if err != nil {
@@ -156,7 +226,8 @@ func (r organizationMemberResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	state = convertDomainMemberToOrganizationMember(*domainMember, plan.Email)
+	withRoleID, withRoleIDs := plan.roleFieldsInUse()
+	state = convertDomainMemberToOrganizationMember(*domainMember, plan.Email, withRoleID, withRoleIDs)
 	tflog.Trace(ctx, "updated organization member", map[string]any{"organization_member_id": state.ID.ValueString()})
 
 	// Set state

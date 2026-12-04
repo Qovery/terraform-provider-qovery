@@ -72,9 +72,9 @@ func (a organizationMemberQoveryAPI) Get(ctx context.Context, organizationID str
 	return nil, apierrors.NewNotFoundAPIError(apierrors.APIResourceOrganizationMember, email)
 }
 
-// Update changes the role of a member. Active members have a dedicated endpoint; a pending
+// Update replaces the roles of a member. Active members have a dedicated endpoint; a pending
 // invitation has none, so it is deleted and re-created with the new role (the invite id —
-// and therefore the resource id — changes).
+// and therefore the resource id — changes). An invitation carries a single role.
 func (a organizationMemberQoveryAPI) Update(ctx context.Context, organizationID string, email string, request member.UpdateRoleRequest) (*member.Member, error) {
 	current, err := a.Get(ctx, organizationID, email)
 	if err != nil {
@@ -82,20 +82,23 @@ func (a organizationMemberQoveryAPI) Update(ctx context.Context, organizationID 
 	}
 
 	if current.UserID == nil {
+		if len(request.RoleIDs) != 1 {
+			return nil, member.ErrMultipleRolesOnInvitation
+		}
 		resp, err := a.client.MembersAPI.
 			DeleteInviteMember(ctx, organizationID, current.ID).
 			Execute()
 		if err != nil || resp.StatusCode >= 300 {
 			return nil, apierrors.NewUpdateAPIError(apierrors.APIResourceOrganizationMember, email, resp, err)
 		}
-		return a.Create(ctx, organizationID, member.InviteRequest{Email: current.Email, RoleID: request.RoleID})
+		return a.Create(ctx, organizationID, member.InviteRequest{Email: current.Email, RoleID: request.RoleIDs[0]})
 	}
 
 	resp, err := a.client.MembersAPI.
 		EditOrganizationMemberRole(ctx, organizationID).
 		MemberRoleUpdateRequest(qovery.MemberRoleUpdateRequest{
-			UserId: *current.UserID,
-			RoleId: &request.RoleID,
+			UserId:  *current.UserID,
+			RoleIds: request.RoleIDs,
 		}).
 		Execute()
 	if err != nil || resp.StatusCode >= 300 {
@@ -103,14 +106,14 @@ func (a organizationMemberQoveryAPI) Update(ctx context.Context, organizationID 
 	}
 
 	// The member list is served from Auth0, so this read-after-write may lag and return the old
-	// role. The edit above succeeded, so the requested role is authoritative: force it to avoid a
-	// "provider produced inconsistent result after apply" error on the (Required, known) role_id.
+	// roles. The edit above succeeded, so the requested roles are authoritative: force them to
+	// avoid a "provider produced inconsistent result after apply" error on the known role_id(s).
 	updated, err := a.Get(ctx, organizationID, email)
 	if err != nil {
 		return nil, err
 	}
-	roleID := request.RoleID
-	updated.RoleID = &roleID
+	updated.RoleIDs = request.RoleIDs
+	updated.RoleID = &request.RoleIDs[0]
 	return updated, nil
 }
 

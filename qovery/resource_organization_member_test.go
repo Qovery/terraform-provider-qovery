@@ -5,6 +5,7 @@ package qovery_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -52,12 +53,35 @@ func TestAcc_OrganizationMember(t *testing.T) {
 					resource.TestCheckResourceAttr("qovery_organization_member.test", "invitation_status", "PENDING"),
 				),
 			},
-			// Update role to a custom role (headline use case: role_id = qovery_custom_role.x.id)
+			// Switch from role_id to role_ids: role_id leaves the state, and as the role is the same
+			// nothing is sent to the API (the invitation is not re-sent)
+			{
+				Config: testAccOrganizationMemberConfigWithRoleIDs(email, devopsRoleID),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccQoveryOrganizationMemberExists("qovery_organization_member.test", email),
+					resource.TestCheckNoResourceAttr("qovery_organization_member.test", "role_id"),
+					resource.TestCheckResourceAttr("qovery_organization_member.test", "role_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttr("qovery_organization_member.test", "role_ids.*", devopsRoleID),
+					resource.TestCheckResourceAttr("qovery_organization_member.test", "invitation_status", "PENDING"),
+				),
+			},
+			// Several roles are rejected at plan time while the invitation is pending
+			{
+				Config:      testAccOrganizationMemberConfigWithRoleIDs(email, adminRoleID, devopsRoleID),
+				ExpectError: regexp.MustCompile(`(?s)pending\s+invitation\s+can\s+carry\s+only\s+one\s+role`),
+			},
+			// Exactly one of role_id and role_ids is required: removing both is an error, not a no-op
+			{
+				Config:      testAccOrganizationMemberConfigWithoutRole(email),
+				ExpectError: regexp.MustCompile(`(?s)Exactly\s+one\s+of\s+these\s+attributes`),
+			},
+			// Update role to a custom role (headline use case: role_ids = [qovery_custom_role.x.id])
 			{
 				Config: testAccOrganizationMemberConfigWithCustomRole(email, customRoleName),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccQoveryOrganizationMemberExists("qovery_organization_member.test", email),
-					resource.TestCheckResourceAttrPair("qovery_organization_member.test", "role_id", "qovery_custom_role.test_member", "id"),
+					resource.TestCheckResourceAttr("qovery_organization_member.test", "role_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair("qovery_organization_member.test", "role_ids.*", "qovery_custom_role.test_member", "id"),
 					resource.TestCheckResourceAttr("qovery_organization_member.test", "invitation_status", "PENDING"),
 				),
 			},
@@ -83,6 +107,31 @@ resource "qovery_organization_member" "test" {
 	)
 }
 
+func testAccOrganizationMemberConfigWithRoleIDs(email string, roleIDs ...string) string {
+	quoted := make([]string, 0, len(roleIDs))
+	for _, roleID := range roleIDs {
+		quoted = append(quoted, fmt.Sprintf("%q", roleID))
+	}
+	return fmt.Sprintf(`
+resource "qovery_organization_member" "test" {
+  organization_id = "%s"
+  email           = "%s"
+  role_ids        = [%s]
+}
+`, getTestOrganizationID(), email, strings.Join(quoted, ", "),
+	)
+}
+
+func testAccOrganizationMemberConfigWithoutRole(email string) string {
+	return fmt.Sprintf(`
+resource "qovery_organization_member" "test" {
+  organization_id = "%s"
+  email           = "%s"
+}
+`, getTestOrganizationID(), email,
+	)
+}
+
 func testAccOrganizationMemberConfigWithCustomRole(email string, customRoleName string) string {
 	return fmt.Sprintf(`
 resource "qovery_custom_role" "test_member" {
@@ -94,7 +143,7 @@ resource "qovery_custom_role" "test_member" {
 resource "qovery_organization_member" "test" {
   organization_id = "%s"
   email           = "%s"
-  role_id         = qovery_custom_role.test_member.id
+  role_ids        = [qovery_custom_role.test_member.id]
 }
 `, getTestOrganizationID(), customRoleName, getTestOrganizationID(), email,
 	)

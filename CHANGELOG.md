@@ -14,6 +14,20 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+### Added
+
+- `qovery_organization_member` takes `role_ids`, a set of 1 to 10 roles, so a member can hold
+  several roles. Set exactly one of `role_id` and `role_ids`: the plan rejects both and neither.
+  A pending invitation carries a single role, so the plan rejects several roles in `role_ids`
+  until the invitation is accepted. The `qovery_organization_member` data source reports
+  `role_ids`. (QOV-2659)
+
+### Changed
+
+- `qovery_organization_member.role_id` is now optional, as `role_ids` can replace it. Existing
+  configurations plan no change. With `role_id`, roles added to the member outside Terraform
+  are not reported: use `role_ids` to track them. (QOV-2659)
+
 ## [1.12.0] - 2026-12-02
 
 ### Added
