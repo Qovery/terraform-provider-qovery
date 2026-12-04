@@ -50,6 +50,24 @@ func TestOrganizationMember_roleIDs(t *testing.T) {
 	})
 }
 
+func TestOrganizationMember_sameRolesAs(t *testing.T) {
+	t.Parallel()
+
+	nullSet := types.SetNull(types.StringType)
+	withRoleID := func(id string) OrganizationMember {
+		return OrganizationMember{RoleId: types.StringValue(id), RoleIds: nullSet}
+	}
+	withRoleIDs := func(ids ...string) OrganizationMember {
+		return OrganizationMember{RoleId: types.StringNull(), RoleIds: roleSet(ids...)}
+	}
+
+	assert.True(t, withRoleID(testMemberRoleA).sameRolesAs(withRoleIDs(testMemberRoleA)), "role_id to role_ids")
+	assert.True(t, withRoleIDs(testMemberRoleA).sameRolesAs(withRoleID(testMemberRoleA)), "role_ids to role_id")
+	assert.True(t, withRoleIDs(testMemberRoleA, testMemberRoleB).sameRolesAs(withRoleIDs(testMemberRoleB, testMemberRoleA)), "order does not matter")
+	assert.False(t, withRoleID(testMemberRoleA).sameRolesAs(withRoleID(testMemberRoleB)), "another role")
+	assert.False(t, withRoleID(testMemberRoleA).sameRolesAs(withRoleIDs(testMemberRoleA, testMemberRoleB)), "an extra role")
+}
+
 func TestOrganizationMember_toInviteRequest(t *testing.T) {
 	t.Parallel()
 

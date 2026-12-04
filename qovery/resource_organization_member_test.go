@@ -53,7 +53,8 @@ func TestAcc_OrganizationMember(t *testing.T) {
 					resource.TestCheckResourceAttr("qovery_organization_member.test", "invitation_status", "PENDING"),
 				),
 			},
-			// Switch from role_id to role_ids: role_id leaves the state
+			// Switch from role_id to role_ids: role_id leaves the state, and as the role is the same
+			// nothing is sent to the API (the invitation is not re-sent)
 			{
 				Config: testAccOrganizationMemberConfigWithRoleIDs(email, adminRoleID),
 				Check: resource.ComposeAggregateTestCheckFunc(
