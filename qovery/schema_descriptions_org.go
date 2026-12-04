@@ -139,10 +139,11 @@ const (
 
 // Organization and organization member.
 const (
-	organizationPlanDescription         = "Subscription plan of the organization."
-	organizationMemberIDDescription     = "ID of the member: the invitation ID while the invitation is pending, then the user ID."
-	organizationMemberEmailDescription  = "Email of the member."
-	organizationMemberRoleIDDescription = "ID of the role of the member, built-in or custom."
-	organizationMemberUserIDDescription = "User ID of the member, `null` until the invitation is accepted."
-	organizationMemberStatusDescription = "Status of the invitation: `" + member.StatusPending + "`, `" + member.StatusExpired + "` or `" + member.StatusAccepted + "`."
+	organizationPlanDescription          = "Subscription plan of the organization."
+	organizationMemberIDDescription      = "ID of the member: the invitation ID while the invitation is pending, then the user ID."
+	organizationMemberEmailDescription   = "Email of the member."
+	organizationMemberRoleIDDescription  = "ID of the role of the member, built-in or custom."
+	organizationMemberRoleIDsDescription = "IDs of the roles of the member, built-in or custom: between 1 and 10 roles."
+	organizationMemberUserIDDescription  = "User ID of the member, `null` until the invitation is accepted."
+	organizationMemberStatusDescription  = "Status of the invitation: `" + member.StatusPending + "`, `" + member.StatusExpired + "` or `" + member.StatusAccepted + "`."
 )

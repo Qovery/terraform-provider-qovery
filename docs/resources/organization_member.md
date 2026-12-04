@@ -13,7 +13,7 @@ Manages a member of a Qovery organization: Terraform invites the email, and the 
 resource "qovery_organization_member" "my_organization_member" {
   organization_id = qovery_organization.my_organization.id
   email           = "dev@example.com"
-  role_id         = qovery_custom_role.my_custom_role.id
+  role_ids        = [qovery_custom_role.my_custom_role.id]
 }
 ```
 
@@ -24,7 +24,11 @@ resource "qovery_organization_member" "my_organization_member" {
 
 - `email` (String) Email of the member. Changing it recreates the member.
 - `organization_id` (String) ID of the organization. Changing it recreates the member.
-- `role_id` (String) ID of the role of the member, built-in or custom. Changing it on a pending invitation re-sends the invitation, which changes `id`.
+
+### Optional
+
+- `role_id` (String) ID of the role of the member, built-in or custom. Changing it on a pending invitation re-sends the invitation, which changes `id`. Exactly one of `role_id` and `role_ids` is required. With `role_id` the member holds this single role, and roles added outside Terraform are not reported: use `role_ids` to track them.
+- `role_ids` (Set of String) IDs of the roles of the member, built-in or custom: between 1 and 10 roles. Exactly one of `role_id` and `role_ids` is required. A pending invitation carries a single role: give several roles once the invitation is accepted. Changing the role of a pending invitation re-sends it, which changes `id`.
 
 ### Read-Only
 

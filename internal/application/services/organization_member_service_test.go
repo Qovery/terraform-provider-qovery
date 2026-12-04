@@ -134,7 +134,7 @@ func TestOrganizationMemberServiceGet(t *testing.T) {
 func TestOrganizationMemberServiceUpdate(t *testing.T) {
 	t.Parallel()
 
-	validRequest := member.UpdateRoleRequest{RoleID: testMemberRoleID}
+	validRequest := member.UpdateRoleRequest{RoleIDs: []string{testMemberRoleID, "21234567-8901-2345-6789-012345678901"}}
 
 	t.Run("invalid organization id", func(t *testing.T) {
 		t.Parallel()
@@ -158,7 +158,7 @@ func TestOrganizationMemberServiceUpdate(t *testing.T) {
 		t.Parallel()
 		repo := mocks_test.NewOrganizationMemberRepository(t)
 		svc, _ := services.NewOrganizationMemberService(repo)
-		res, err := svc.Update(context.Background(), testMemberOrganizationID, testMemberEmail, member.UpdateRoleRequest{RoleID: "nope"})
+		res, err := svc.Update(context.Background(), testMemberOrganizationID, testMemberEmail, member.UpdateRoleRequest{RoleIDs: []string{"nope"}})
 		assert.Nil(t, res)
 		assert.ErrorContains(t, err, member.ErrInvalidUpdateRoleRequest.Error())
 	})

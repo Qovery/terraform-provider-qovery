@@ -25,11 +25,17 @@ func newDomainMemberFromInvite(organizationID string, invite *qovery.InviteMembe
 		roleID = requestedRoleID
 	}
 
+	var roleIDs []string
+	if roleID != nil {
+		roleIDs = []string{*roleID}
+	}
+
 	domainMember := &member.Member{
 		ID:               invite.Id,
 		OrganizationID:   orgID,
 		Email:            invite.Email,
 		RoleID:           roleID,
+		RoleIDs:          roleIDs,
 		UserID:           nil,
 		InvitationStatus: string(invite.InvitationStatus),
 	}
@@ -48,12 +54,26 @@ func newDomainMemberFromQoveryMember(organizationID string, m qovery.Member) (*m
 		return nil, err
 	}
 
+	// roles lists every role, the first one first. Older API responses carry only role_id.
+	var roleIDs []string
+	for _, role := range m.Roles {
+		roleIDs = append(roleIDs, role.Id)
+	}
+	roleID := m.RoleId
+	switch {
+	case len(roleIDs) == 0 && roleID != nil:
+		roleIDs = []string{*roleID}
+	case len(roleIDs) > 0 && roleID == nil:
+		roleID = &roleIDs[0]
+	}
+
 	userID := m.Id
 	domainMember := &member.Member{
 		ID:               m.Id,
 		OrganizationID:   orgID,
 		Email:            m.Email,
-		RoleID:           m.RoleId,
+		RoleID:           roleID,
+		RoleIDs:          roleIDs,
 		UserID:           &userID,
 		InvitationStatus: member.StatusAccepted,
 	}
