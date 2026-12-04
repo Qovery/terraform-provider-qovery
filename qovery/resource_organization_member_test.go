@@ -56,12 +56,12 @@ func TestAcc_OrganizationMember(t *testing.T) {
 			// Switch from role_id to role_ids: role_id leaves the state, and as the role is the same
 			// nothing is sent to the API (the invitation is not re-sent)
 			{
-				Config: testAccOrganizationMemberConfigWithRoleIDs(email, adminRoleID),
+				Config: testAccOrganizationMemberConfigWithRoleIDs(email, devopsRoleID),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccQoveryOrganizationMemberExists("qovery_organization_member.test", email),
 					resource.TestCheckNoResourceAttr("qovery_organization_member.test", "role_id"),
 					resource.TestCheckResourceAttr("qovery_organization_member.test", "role_ids.#", "1"),
-					resource.TestCheckTypeSetElemAttr("qovery_organization_member.test", "role_ids.*", adminRoleID),
+					resource.TestCheckTypeSetElemAttr("qovery_organization_member.test", "role_ids.*", devopsRoleID),
 					resource.TestCheckResourceAttr("qovery_organization_member.test", "invitation_status", "PENDING"),
 				),
 			},
