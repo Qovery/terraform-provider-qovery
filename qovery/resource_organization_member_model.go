@@ -37,6 +37,16 @@ func (m OrganizationMember) sameRolesAs(other OrganizationMember) bool {
 	return slices.Equal(mine, theirs)
 }
 
+// keepsRolesWith tells whether moving from this state to the plan leaves the roles of the member
+// as they are, so nothing needs to be sent. The state only knows every role of the member when
+// it was read through role_ids: through role_id it holds the first role, so the other roles of an
+// accepted member are unknown and the plan has to replace them. A pending invitation carries a
+// single role, which role_id reports in full.
+func (m OrganizationMember) keepsRolesWith(plan OrganizationMember) bool {
+	rolesKnown := !m.RoleIds.IsNull() || m.InvitationStatus.ValueString() != member.StatusAccepted
+	return rolesKnown && m.sameRolesAs(plan)
+}
+
 // roleFieldsInUse tells which role attributes the config owns. The two are mutually exclusive:
 // the one the config does not set stays null in the state. With neither set (import), role_ids
 // is the one filled, as it can hold every role of the member.

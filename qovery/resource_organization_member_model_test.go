@@ -68,6 +68,42 @@ func TestOrganizationMember_sameRolesAs(t *testing.T) {
 	assert.False(t, withRoleID(testMemberRoleA).sameRolesAs(withRoleIDs(testMemberRoleA, testMemberRoleB)), "an extra role")
 }
 
+func TestOrganizationMember_keepsRolesWith(t *testing.T) {
+	t.Parallel()
+
+	nullSet := types.SetNull(types.StringType)
+	state := func(status string, viaRoleIDs bool, ids ...string) OrganizationMember {
+		m := OrganizationMember{InvitationStatus: types.StringValue(status), RoleId: types.StringValue(ids[0]), RoleIds: nullSet}
+		if viaRoleIDs {
+			m.RoleId = types.StringNull()
+			m.RoleIds = roleSet(ids...)
+		}
+		return m
+	}
+	plan := OrganizationMember{RoleId: types.StringNull(), RoleIds: roleSet(testMemberRoleA)}
+
+	t.Run("pending invitation read through role_id", func(t *testing.T) {
+		t.Parallel()
+		assert.True(t, state(member.StatusPending, false, testMemberRoleA).keepsRolesWith(plan))
+	})
+
+	t.Run("accepted member read through role_ids", func(t *testing.T) {
+		t.Parallel()
+		assert.True(t, state(member.StatusAccepted, true, testMemberRoleA).keepsRolesWith(plan))
+		assert.False(t, state(member.StatusAccepted, true, testMemberRoleA, testMemberRoleB).keepsRolesWith(plan))
+	})
+
+	t.Run("accepted member read through role_id: its other roles are unknown", func(t *testing.T) {
+		t.Parallel()
+		assert.False(t, state(member.StatusAccepted, false, testMemberRoleA).keepsRolesWith(plan))
+	})
+
+	t.Run("another role", func(t *testing.T) {
+		t.Parallel()
+		assert.False(t, state(member.StatusPending, false, testMemberRoleB).keepsRolesWith(plan))
+	})
+}
+
 func TestOrganizationMember_toInviteRequest(t *testing.T) {
 	t.Parallel()
 
