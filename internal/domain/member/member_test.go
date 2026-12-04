@@ -3,6 +3,7 @@
 package member_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,20 +70,39 @@ func TestInviteRequestValidate(t *testing.T) {
 func TestUpdateRoleRequestValidate(t *testing.T) {
 	t.Parallel()
 
+	const (
+		roleA = "01234567-8901-2345-6789-012345678901"
+		roleB = "11234567-8901-2345-6789-012345678901"
+	)
+
+	manyRoles := func(n int) []string {
+		roles := make([]string, 0, n)
+		for i := 0; i < n; i++ {
+			roles = append(roles, fmt.Sprintf("%08d-8901-2345-6789-012345678901", i))
+		}
+		return roles
+	}
+
 	testCases := []struct {
 		TestName    string
-		RoleID      string
+		RoleIDs     []string
 		ExpectedErr string
 	}{
-		{TestName: "success", RoleID: "01234567-8901-2345-6789-012345678901"},
-		{TestName: "error_empty_role_id", RoleID: "", ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
-		{TestName: "error_malformed_role_id", RoleID: "not-a-uuid", ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "success_one_role", RoleIDs: []string{roleA}},
+		{TestName: "success_several_roles", RoleIDs: []string{roleA, roleB}},
+		{TestName: "success_max_roles", RoleIDs: manyRoles(member.MaxMemberRoles)},
+		{TestName: "error_nil_role_ids", RoleIDs: nil, ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "error_empty_role_ids", RoleIDs: []string{}, ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "error_too_many_roles", RoleIDs: manyRoles(member.MaxMemberRoles + 1), ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "error_duplicate_role_ids", RoleIDs: []string{roleA, roleA}, ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "error_empty_role_id", RoleIDs: []string{""}, ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
+		{TestName: "error_malformed_role_id", RoleIDs: []string{roleA, "not-a-uuid"}, ExpectedErr: member.ErrInvalidUpdateRoleRequest.Error()},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.TestName, func(t *testing.T) {
 			t.Parallel()
-			err := member.UpdateRoleRequest{RoleID: tc.RoleID}.Validate()
+			err := member.UpdateRoleRequest{RoleIDs: tc.RoleIDs}.Validate()
 			if tc.ExpectedErr == "" {
 				assert.NoError(t, err)
 				return

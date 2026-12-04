@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/member"
@@ -61,7 +62,12 @@ func (d organizationMemberDataSource) Schema(_ context.Context, _ datasource.Sch
 				Required:            true,
 			},
 			"role_id": schema.StringAttribute{
-				MarkdownDescription: organizationMemberRoleIDDescription,
+				MarkdownDescription: organizationMemberRoleIDDescription + " When the member has several roles, the first one: `role_ids` lists them all.",
+				Computed:            true,
+			},
+			"role_ids": schema.SetAttribute{
+				MarkdownDescription: organizationMemberRoleIDsDescription,
+				ElementType:         types.StringType,
 				Computed:            true,
 			},
 			"user_id": schema.StringAttribute{
@@ -92,7 +98,7 @@ func (d organizationMemberDataSource) Read(ctx context.Context, req datasource.R
 		return
 	}
 
-	state := convertDomainMemberToOrganizationMember(*domainMember, data.Email)
+	state := convertDomainMemberToOrganizationMember(*domainMember, data.Email, true, true)
 	tflog.Trace(ctx, "read organization member", map[string]any{"organization_member_id": state.ID.ValueString()})
 
 	// Set state

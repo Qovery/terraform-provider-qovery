@@ -25,6 +25,8 @@ func TestAcc_OrganizationMemberDataSource(t *testing.T) {
 					resource.TestCheckResourceAttr("data.qovery_organization_member.test", "organization_id", getTestOrganizationID()),
 					resource.TestCheckResourceAttr("data.qovery_organization_member.test", "email", email),
 					resource.TestCheckResourceAttr("data.qovery_organization_member.test", "role_id", adminRoleID),
+					resource.TestCheckResourceAttr("data.qovery_organization_member.test", "role_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttr("data.qovery_organization_member.test", "role_ids.*", adminRoleID),
 					resource.TestCheckResourceAttr("data.qovery_organization_member.test", "invitation_status", "PENDING"),
 					resource.TestCheckResourceAttrSet("data.qovery_organization_member.test", "id"),
 				),

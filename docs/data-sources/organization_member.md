@@ -23,5 +23,6 @@ data "qovery_organization_member" "my_organization_member" {
 
 - `id` (String) ID of the member: the invitation ID while the invitation is pending, then the user ID.
 - `invitation_status` (String) Status of the invitation: `PENDING`, `EXPIRED` or `ACCEPTED`.
-- `role_id` (String) ID of the role of the member, built-in or custom.
+- `role_id` (String) ID of the role of the member, built-in or custom. When the member has several roles, the first one: `role_ids` lists them all.
+- `role_ids` (Set of String) IDs of the roles of the member, built-in or custom: between 1 and 10 roles.
 - `user_id` (String) User ID of the member, `null` until the invitation is accepted.
