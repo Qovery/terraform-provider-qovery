@@ -9,8 +9,8 @@ import (
 )
 
 func (c *Client) getApplicationStatus(ctx context.Context, applicationID string) (*qovery.Status, *apierrors.APIError) {
-	status, res, err := c.api.ApplicationMainCallsAPI.
-		GetApplicationStatus(ctx, applicationID).
+	status, res, err := c.api.ServiceMainCallsAPI.
+		GetServiceStatus(ctx, applicationID).
 		Execute()
 	if err != nil || res.StatusCode >= 400 {
 		return nil, apierrors.NewReadError(apierrors.APIResourceApplicationStatus, applicationID, res, err)

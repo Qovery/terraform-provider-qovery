@@ -31,8 +31,8 @@ func newContainerDeploymentQoveryAPI(client *qovery.APIClient) (deployment.Repos
 
 // GetStatus calls Qovery's API to get the status of a container using the given containerID.
 func (c containerDeploymentQoveryAPI) GetStatus(ctx context.Context, containerID string) (*status.Status, error) {
-	containerStatus, resp, err := c.client.ContainerMainCallsAPI.
-		GetContainerStatus(ctx, containerID).
+	containerStatus, resp, err := c.client.ServiceMainCallsAPI.
+		GetServiceStatus(ctx, containerID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewReadAPIError(apierrors.APIResourceContainerStatus, containerID, resp, err)
@@ -44,14 +44,14 @@ func (c containerDeploymentQoveryAPI) GetStatus(ctx context.Context, containerID
 // Deploy calls Qovery's API to deploy a container using the given containerID. An empty imageTag
 // sends none, so the API deploys the stored tag, or the stored commit of a Git repository source.
 func (c containerDeploymentQoveryAPI) Deploy(ctx context.Context, containerID string, imageTag string) (*status.Status, error) {
-	deployRequest := qovery.ContainerDeployRequest{}
+	deployRequest := qovery.DeployRequest{}
 	if imageTag != "" {
 		deployRequest.SetImageTag(imageTag)
 	}
 
-	containerStatus, resp, err := c.client.ContainerActionsAPI.
-		DeployContainer(ctx, containerID).
-		ContainerDeployRequest(deployRequest).
+	containerStatus, resp, err := c.client.ServiceMainCallsAPI.
+		DeployService(ctx, containerID).
+		DeployRequest(deployRequest).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewDeployAPIError(apierrors.APIResourceContainer, containerID, resp, err)
@@ -62,8 +62,8 @@ func (c containerDeploymentQoveryAPI) Deploy(ctx context.Context, containerID st
 
 // Redeploy calls Qovery's API to redeploy a container using the given containerID.
 func (c containerDeploymentQoveryAPI) Redeploy(ctx context.Context, containerID string) (*status.Status, error) {
-	containerStatus, resp, err := c.client.ContainerActionsAPI.
-		DeployContainer(ctx, containerID).
+	containerStatus, resp, err := c.client.ServiceMainCallsAPI.
+		DeployService(ctx, containerID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewRedeployAPIError(apierrors.APIResourceContainer, containerID, resp, err)
@@ -74,8 +74,8 @@ func (c containerDeploymentQoveryAPI) Redeploy(ctx context.Context, containerID 
 
 // Stop calls Qovery's API to stop a container using the given containerID.
 func (c containerDeploymentQoveryAPI) Stop(ctx context.Context, containerID string) (*status.Status, error) {
-	containerStatus, resp, err := c.client.ContainerActionsAPI.
-		StopContainer(ctx, containerID).
+	containerStatus, resp, err := c.client.ServiceMainCallsAPI.
+		StopService(ctx, containerID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewStopAPIError(apierrors.APIResourceContainer, containerID, resp, err)

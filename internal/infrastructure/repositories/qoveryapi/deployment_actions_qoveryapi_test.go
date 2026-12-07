@@ -18,12 +18,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
+	"github.com/qovery/terraform-provider-qovery/internal/domain/deployment"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/newdeployment"
+	"github.com/qovery/terraform-provider-qovery/internal/domain/status"
 )
 
 type deploymentActionCall struct {
 	method string
 	path   string
+	query  string
 	body   string
 }
 
@@ -38,7 +41,7 @@ func newDeploymentActionAPIClient(t *testing.T, status int, body string) (*qover
 		requestBody, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		mu.Lock()
-		calls = append(calls, deploymentActionCall{method: r.Method, path: r.URL.Path, body: string(requestBody)})
+		calls = append(calls, deploymentActionCall{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(requestBody)})
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -97,7 +100,130 @@ func TestContainerDeploymentQoveryAPIDeploy_ImageTag(t *testing.T) {
 			recorded := calls()
 			require.Len(t, recorded, 1)
 			assert.Equal(t, http.MethodPost, recorded[0].method)
-			assert.Equal(t, "/container/"+containerID+"/deploy", recorded[0].path)
+			assert.Equal(t, "/service/"+containerID+"/deploy", recorded[0].path)
+			assert.JSONEq(t, tc.ExpectedBody, recorded[0].body)
+		})
+	}
+}
+
+// TestServiceDeploymentQoveryAPI_KindFreeRoutes guards that container and job actions call the
+// kind-free service routes with the verb and body each action sent on its per-kind route.
+func TestServiceDeploymentQoveryAPI_KindFreeRoutes(t *testing.T) {
+	t.Parallel()
+
+	serviceID := uuid.NewString()
+	serviceStatus := fmt.Sprintf(`{"id":%q,"state":"DEPLOYMENT_QUEUED","service_deployment_status":"NEVER_DEPLOYED","is_part_last_deployment":true,`+
+		`"status_details":{"action":"DEPLOY","status":"QUEUED","sub_action":"NONE"},"deployment_request_id":null,"deployment_requests_count":1}`, serviceID)
+
+	repositories := []struct {
+		Kind    string
+		NewRepo func(*qovery.APIClient) (deployment.Repository, error)
+	}{
+		{Kind: "container", NewRepo: newContainerDeploymentQoveryAPI},
+		{Kind: "job", NewRepo: newJobDeploymentQoveryAPI},
+	}
+	actions := []struct {
+		TestName       string
+		Call           func(context.Context, deployment.Repository) (*status.Status, error)
+		ExpectedMethod string
+		ExpectedPath   string
+		ExpectedBody   string
+	}{
+		{
+			TestName: "get_status",
+			Call: func(ctx context.Context, r deployment.Repository) (*status.Status, error) {
+				return r.GetStatus(ctx, serviceID)
+			},
+			ExpectedMethod: http.MethodGet,
+			ExpectedPath:   "/service/" + serviceID + "/status",
+		},
+		{
+			TestName: "redeploy",
+			Call: func(ctx context.Context, r deployment.Repository) (*status.Status, error) {
+				return r.Redeploy(ctx, serviceID)
+			},
+			ExpectedMethod: http.MethodPost,
+			ExpectedPath:   "/service/" + serviceID + "/deploy",
+			ExpectedBody:   "null\n",
+		},
+		{
+			TestName: "stop",
+			Call: func(ctx context.Context, r deployment.Repository) (*status.Status, error) {
+				return r.Stop(ctx, serviceID)
+			},
+			ExpectedMethod: http.MethodPost,
+			ExpectedPath:   "/service/" + serviceID + "/stop",
+		},
+	}
+
+	for _, repo := range repositories {
+		for _, action := range actions {
+			repo, action := repo, action
+			t.Run(repo.Kind+"_"+action.TestName, func(t *testing.T) {
+				t.Parallel()
+
+				client, calls := newDeploymentActionAPIClient(t, http.StatusOK, serviceStatus)
+				r, err := repo.NewRepo(client)
+				require.NoError(t, err)
+
+				st, err := action.Call(context.Background(), r)
+
+				require.NoError(t, err)
+				assert.Equal(t, "DEPLOYMENT_QUEUED", st.State.String())
+				recorded := calls()
+				require.Len(t, recorded, 1)
+				assert.Equal(t, action.ExpectedMethod, recorded[0].method)
+				assert.Equal(t, action.ExpectedPath, recorded[0].path)
+				assert.Empty(t, recorded[0].query)
+				assert.Equal(t, action.ExpectedBody, recorded[0].body)
+			})
+		}
+	}
+}
+
+// TestJobDeploymentQoveryAPIDeploy_ImageTag guards that a job deploy always sends its version as image_tag.
+func TestJobDeploymentQoveryAPIDeploy_ImageTag(t *testing.T) {
+	t.Parallel()
+
+	jobID := uuid.NewString()
+	jobStatus := fmt.Sprintf(`{"id":%q,"state":"DEPLOYMENT_QUEUED","service_deployment_status":"NEVER_DEPLOYED","is_part_last_deployment":true,`+
+		`"status_details":{"action":"DEPLOY","status":"QUEUED","sub_action":"NONE"},"deployment_request_id":null,"deployment_requests_count":1}`, jobID)
+
+	testCases := []struct {
+		TestName     string
+		Version      string
+		ExpectedBody string
+	}{
+		{
+			TestName:     "with_version",
+			Version:      "1.2.3",
+			ExpectedBody: `{"image_tag":"1.2.3"}`,
+		},
+		{
+			TestName:     "without_version",
+			Version:      "",
+			ExpectedBody: `{"image_tag":""}`,
+		},
+	}
+
+	for _, tc := range testCases {
+		tc := tc
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			client, calls := newDeploymentActionAPIClient(t, http.StatusOK, jobStatus)
+			repo, err := newJobDeploymentQoveryAPI(client)
+			require.NoError(t, err)
+
+			st, err := repo.Deploy(context.Background(), jobID, tc.Version)
+
+			require.NoError(t, err)
+			assert.Equal(t, "DEPLOYMENT_QUEUED", st.State.String())
+			recorded := calls()
+			require.Len(t, recorded, 1)
+			assert.Equal(t, http.MethodPost, recorded[0].method)
+			assert.Equal(t, "/service/"+jobID+"/deploy", recorded[0].path)
+			assert.Empty(t, recorded[0].query)
 			assert.JSONEq(t, tc.ExpectedBody, recorded[0].body)
 		})
 	}
