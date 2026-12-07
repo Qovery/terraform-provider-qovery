@@ -151,7 +151,7 @@ func testAccQoveryApplicationHasState(expectedState qovery.StateEnum) resource.T
 			return fmt.Errorf("application.id not found")
 		}
 
-		applicationStatus, response, err := qoveryAPIClient.ApplicationMainCallsAPI.GetApplicationStatus(context.TODO(), rs.Primary.ID).Execute()
+		applicationStatus, response, err := qoveryAPIClient.ServiceMainCallsAPI.GetServiceStatus(context.TODO(), rs.Primary.ID).Execute()
 		if err != nil || response.StatusCode >= 400 {
 			return fmt.Errorf("Cannot find application status")
 		}
@@ -175,7 +175,7 @@ func testAccQoveryContainerHasState(expectedState qovery.StateEnum) resource.Tes
 			return fmt.Errorf("container.id not found")
 		}
 
-		containerStatus, response, err := qoveryAPIClient.ContainerMainCallsAPI.GetContainerStatus(context.TODO(), rs.Primary.ID).Execute()
+		containerStatus, response, err := qoveryAPIClient.ServiceMainCallsAPI.GetServiceStatus(context.TODO(), rs.Primary.ID).Execute()
 		if err != nil || response.StatusCode >= 400 {
 			return fmt.Errorf("Cannot find container status: %s, %d", err, response.StatusCode)
 		}

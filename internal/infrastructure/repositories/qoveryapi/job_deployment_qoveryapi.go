@@ -31,8 +31,8 @@ func newJobDeploymentQoveryAPI(client *qovery.APIClient) (deployment.Repository,
 
 // GetStatus calls Qovery's API to get the status of a job using the given jobID.
 func (c jobDeploymentQoveryAPI) GetStatus(ctx context.Context, jobID string) (*status.Status, error) {
-	jobStatus, resp, err := c.client.JobMainCallsAPI.
-		GetJobStatus(ctx, jobID).
+	jobStatus, resp, err := c.client.ServiceMainCallsAPI.
+		GetServiceStatus(ctx, jobID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewReadAPIError(apierrors.APIResourceJobStatus, jobID, resp, err)
@@ -44,9 +44,9 @@ func (c jobDeploymentQoveryAPI) GetStatus(ctx context.Context, jobID string) (*s
 // Deploy calls Qovery's API to deploy a job using the given jobID.
 func (c jobDeploymentQoveryAPI) Deploy(ctx context.Context, jobID string, version string) (*status.Status, error) {
 	// TODO(benjaminch): to be checked because we should be able to pass a commit ID
-	jobStatus, resp, err := c.client.JobActionsAPI.
-		DeployJob(ctx, jobID).
-		JobDeployRequest(qovery.JobDeployRequest{
+	jobStatus, resp, err := c.client.ServiceMainCallsAPI.
+		DeployService(ctx, jobID).
+		DeployRequest(qovery.DeployRequest{
 			ImageTag: &version,
 		}).
 		Execute()
@@ -59,8 +59,8 @@ func (c jobDeploymentQoveryAPI) Deploy(ctx context.Context, jobID string, versio
 
 // Redeploy calls Qovery's API to redeploy a job using the given jobID.
 func (c jobDeploymentQoveryAPI) Redeploy(ctx context.Context, jobID string) (*status.Status, error) {
-	jobStatus, resp, err := c.client.JobActionsAPI.
-		DeployJob(ctx, jobID).
+	jobStatus, resp, err := c.client.ServiceMainCallsAPI.
+		DeployService(ctx, jobID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewRedeployAPIError(apierrors.APIResourceJob, jobID, resp, err)
@@ -71,8 +71,8 @@ func (c jobDeploymentQoveryAPI) Redeploy(ctx context.Context, jobID string) (*st
 
 // Stop calls Qovery's API to stop a job using the given jobID.
 func (c jobDeploymentQoveryAPI) Stop(ctx context.Context, jobID string) (*status.Status, error) {
-	jobStatus, resp, err := c.client.JobActionsAPI.
-		StopJob(ctx, jobID).
+	jobStatus, resp, err := c.client.ServiceMainCallsAPI.
+		StopService(ctx, jobID).
 		Execute()
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewStopAPIError(apierrors.APIResourceJob, jobID, resp, err)
