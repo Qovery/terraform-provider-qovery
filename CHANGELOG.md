@@ -20,7 +20,8 @@ explained in the matching upgrade guide.
 
 - Applications, containers and jobs are now deployed, stopped and read for status through the
   kind-free `/service/{id}` routes, instead of the per-kind routes the Qovery API marks
-  deprecated. Configurations and state plan no change. (QOV-2675, #688)
+  deprecated. Existing configurations plan no change, and the state stays the same.
+  (QOV-2675, #688)
 
 ## [1.13.0] - 2026-12-07
 
