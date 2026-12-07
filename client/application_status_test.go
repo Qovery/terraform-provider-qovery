@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/qovery/qovery-client-go"
@@ -54,9 +55,14 @@ func TestClient_getApplicationStatus(t *testing.T) {
 		t.Run(tc.TestName, func(t *testing.T) {
 			t.Parallel()
 
-			var method, path string
+			var (
+				mu           sync.Mutex
+				method, path string
+			)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
 				method, path = r.Method, r.URL.Path
+				mu.Unlock()
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.Status)
 				if tc.ExpectError {
@@ -72,8 +78,10 @@ func TestClient_getApplicationStatus(t *testing.T) {
 			c := New("token", "test", server.URL, newTestHTTPClient())
 			got, apiErr := c.getApplicationStatus(context.Background(), applicationID)
 
+			mu.Lock()
 			assert.Equal(t, http.MethodGet, method)
 			assert.Equal(t, "/service/"+applicationID+"/status", path)
+			mu.Unlock()
 			if tc.ExpectError {
 				require.NotNil(t, apiErr)
 				assert.Nil(t, got)
