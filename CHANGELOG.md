@@ -14,19 +14,29 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-07
+
+### Changed
+
+- Applications, containers and jobs are now deployed, stopped and read for status through the
+  kind-free `/service/{id}` routes, instead of the per-kind routes the Qovery API marks
+  deprecated. Configurations and state plan no change. (QOV-2675, #688)
+
+## [1.13.0] - 2026-12-07
+
 ### Added
 
 - `qovery_organization_member` takes `role_ids`, a set of 1 to 10 roles, so a member can hold
   several roles. Set exactly one of `role_id` and `role_ids`: the plan rejects both and neither.
   A pending invitation carries a single role, so the plan rejects several roles in `role_ids`
   until the invitation is accepted. The `qovery_organization_member` data source reports
-  `role_ids`. (QOV-2659)
+  `role_ids`. (QOV-2659, #687)
 
 ### Changed
 
 - `qovery_organization_member.role_id` is now optional, as `role_ids` can replace it. Existing
   configurations plan no change. With `role_id`, roles added to the member outside Terraform
-  are not reported: use `role_ids` to track them. (QOV-2659)
+  are not reported: use `role_ids` to track them. (QOV-2659, #687)
 
 ## [1.12.0] - 2026-12-02
 
@@ -726,7 +736,9 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.1...HEAD
+[1.13.1]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.0...v1.13.1
+[1.13.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.9.0...v1.10.0
