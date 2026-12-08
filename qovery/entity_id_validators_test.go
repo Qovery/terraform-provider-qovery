@@ -45,6 +45,7 @@ var nonUUIDIDAttributes = map[string]string{
 	"qovery_cluster.features.existing_vpc.rds_subnets_zone_a_ids":                                      awsSubnetIDs,
 	"qovery_cluster.features.existing_vpc.rds_subnets_zone_b_ids":                                      awsSubnetIDs,
 	"qovery_cluster.features.existing_vpc.rds_subnets_zone_c_ids":                                      awsSubnetIDs,
+	"qovery_cluster.features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids":        "EC2 Capacity Reservation ids",
 	"qovery_cluster.features.gcp_existing_vpc.vpc_project_id":                                          gcpProjectID,
 	"qovery_cluster.secret_manager_accesses.endpoint.project_id":                                       gcpProjectID,
 	"qovery_cluster.secret_manager_accesses.authentication.assume_role_external_id":                    "AWS STS external id",

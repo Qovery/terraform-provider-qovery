@@ -1598,14 +1598,17 @@ func extractGpuNodePoolOverrideFromTypesObject(obj types.Object) (*qovery.Karpen
 	}
 
 	return &qovery.KarpenterGpuNodePoolOverride{
-		Requirements:     requirements,
-		DiskSizeInGib:    ToInt32Pointer(gpuOverride.Attributes()["disk_size_in_gib"].(basetypes.Int64Value)),
-		DiskIops:         ToInt32Pointer(gpuOverride.Attributes()["disk_iops"].(basetypes.Int64Value)),
-		DiskThroughput:   ToInt32Pointer(gpuOverride.Attributes()["disk_throughput"].(basetypes.Int64Value)),
-		SpotEnabled:      &spotEnabled,
-		Consolidation:    consolidation,
-		Limits:           limits,
-		ConsolidateAfter: toQoveryNodePoolConsolidateAfter(gpuOverride),
+		Requirements:   requirements,
+		DiskSizeInGib:  ToInt32Pointer(gpuOverride.Attributes()["disk_size_in_gib"].(basetypes.Int64Value)),
+		DiskIops:       ToInt32Pointer(gpuOverride.Attributes()["disk_iops"].(basetypes.Int64Value)),
+		DiskThroughput: ToInt32Pointer(gpuOverride.Attributes()["disk_throughput"].(basetypes.Int64Value)),
+		SpotEnabled:    &spotEnabled,
+		// Unlike the other fields, the API keeps the saved reservations when the field is absent:
+		// a null set is sent as [] to clear them.
+		CapacityReservationIds: ToStringArrayFromSet(gpuOverride.Attributes()["capacity_reservation_ids"].(basetypes.SetValue)),
+		Consolidation:          consolidation,
+		Limits:                 limits,
+		ConsolidateAfter:       toQoveryNodePoolConsolidateAfter(gpuOverride),
 	}, nil
 }
 
@@ -1779,14 +1782,15 @@ func karpenterGpuLimitsAttrTypes() map[string]attr.Type {
 
 func karpenterGpuOverrideAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"requirements":      types.ListType{ElemType: types.ObjectType{AttrTypes: karpenterRequirementAttrTypes()}},
-		"disk_size_in_gib":  types.Int64Type,
-		"disk_iops":         types.Int64Type,
-		"disk_throughput":   types.Int64Type,
-		"spot_enabled":      types.BoolType,
-		"consolidation":     types.ObjectType{AttrTypes: karpenterConsolidationAttrTypes()},
-		"limits":            types.ObjectType{AttrTypes: karpenterGpuLimitsAttrTypes()},
-		"consolidate_after": types.StringType,
+		"requirements":             types.ListType{ElemType: types.ObjectType{AttrTypes: karpenterRequirementAttrTypes()}},
+		"disk_size_in_gib":         types.Int64Type,
+		"disk_iops":                types.Int64Type,
+		"disk_throughput":          types.Int64Type,
+		"spot_enabled":             types.BoolType,
+		"capacity_reservation_ids": types.SetType{ElemType: types.StringType},
+		"consolidation":            types.ObjectType{AttrTypes: karpenterConsolidationAttrTypes()},
+		"limits":                   types.ObjectType{AttrTypes: karpenterGpuLimitsAttrTypes()},
+		"consolidate_after":        types.StringType,
 	}
 }
 
@@ -1944,6 +1948,20 @@ func (p karpenterPlanView) requirements(override string) types.List {
 		return nullList
 	}
 	return requirements
+}
+
+// gpuCapacityReservationIDs returns the capacity_reservation_ids of the planned gpu_override. The
+// set is null when this view does not hold the block.
+func (p karpenterPlanView) gpuCapacityReservationIDs() types.Set {
+	override, ok := p.override("gpu_override")
+	if !ok {
+		return types.SetNull(types.StringType)
+	}
+	ids, ok := override.Attributes()["capacity_reservation_ids"].(basetypes.SetValue)
+	if !ok {
+		return types.SetNull(types.StringType)
+	}
+	return ids
 }
 
 // karpenterNodePoolOverrideNames lists the node pool overrides that carry a spot_enabled, in a
@@ -2208,21 +2226,24 @@ func sameStringSet(a, b []string) bool {
 // karpenterGpuOverrideAttrValue converts the GPU node pool of an API response. The response
 // carries its spot_enabled explicitly: the API only omits the per node pool values that the
 // global flag stands for, and the global flag never covered the GPU node pool. priorRequirements
-// is the planned or prior state requirements of the pool, see karpenterRequirementsAttrValue.
-func karpenterGpuOverrideAttrValue(gpuOverride *qovery.KarpenterGpuNodePoolOverride, priorRequirements types.List) basetypes.ObjectValue {
+// is the planned or prior state requirements of the pool, see karpenterRequirementsAttrValue;
+// priorCapacityReservationIDs decides whether no reservation is stored as null or [], see
+// stringSetFromAPI.
+func karpenterGpuOverrideAttrValue(gpuOverride *qovery.KarpenterGpuNodePoolOverride, priorRequirements types.List, priorCapacityReservationIDs types.Set) basetypes.ObjectValue {
 	if gpuOverride == nil {
 		return types.ObjectNull(karpenterGpuOverrideAttrTypes())
 	}
 
 	return types.ObjectValueMust(karpenterGpuOverrideAttrTypes(), map[string]attr.Value{
-		"requirements":      karpenterRequirementsAttrValue(gpuOverride.Requirements, priorRequirements),
-		"disk_size_in_gib":  FromInt32Pointer(gpuOverride.DiskSizeInGib),
-		"disk_iops":         FromInt32Pointer(gpuOverride.DiskIops),
-		"disk_throughput":   FromInt32Pointer(gpuOverride.DiskThroughput),
-		"spot_enabled":      types.BoolValue(gpuOverride.GetSpotEnabled()),
-		"consolidation":     karpenterConsolidationAttrValue(gpuOverride.Consolidation),
-		"limits":            karpenterGpuLimitsAttrValue(gpuOverride.Limits),
-		"consolidate_after": FromStringPointer(gpuOverride.ConsolidateAfter),
+		"requirements":             karpenterRequirementsAttrValue(gpuOverride.Requirements, priorRequirements),
+		"disk_size_in_gib":         FromInt32Pointer(gpuOverride.DiskSizeInGib),
+		"disk_iops":                FromInt32Pointer(gpuOverride.DiskIops),
+		"disk_throughput":          FromInt32Pointer(gpuOverride.DiskThroughput),
+		"spot_enabled":             types.BoolValue(gpuOverride.GetSpotEnabled()),
+		"capacity_reservation_ids": stringSetFromAPI(priorCapacityReservationIDs, gpuOverride.CapacityReservationIds),
+		"consolidation":            karpenterConsolidationAttrValue(gpuOverride.Consolidation),
+		"limits":                   karpenterGpuLimitsAttrValue(gpuOverride.Limits),
+		"consolidate_after":        FromStringPointer(gpuOverride.ConsolidateAfter),
 	})
 }
 
@@ -2317,7 +2338,11 @@ func karpenterFeatureAttrValue(karpenterParameters *qovery.ClusterFeatureKarpent
 	// request, so an apply whose request lacks the block deletes the GPU node pool. Storing the
 	// block whenever the API returns it makes a pool created from the Console show in the plan as
 	// the block being removed, instead of the next apply deleting it silently.
-	qoveryNodePoolsAttrVals["gpu_override"] = karpenterGpuOverrideAttrValue(nodePools.GpuOverride, plan.requirements("gpu_override"))
+	priorCapacityReservationIDs := plan.gpuCapacityReservationIDs()
+	if mode == clusterReadModeDataSource {
+		priorCapacityReservationIDs = emptyStringSet()
+	}
+	qoveryNodePoolsAttrVals["gpu_override"] = karpenterGpuOverrideAttrValue(nodePools.GpuOverride, plan.requirements("gpu_override"), priorCapacityReservationIDs)
 
 	// Inject qovery_node_pools
 	attrVals["qovery_node_pools"], diags = types.ObjectValue(karpenterNodePoolsAttrTypes(), qoveryNodePoolsAttrVals)

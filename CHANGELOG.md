@@ -14,6 +14,16 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+### Added
+
+- `qovery_cluster` takes `features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids`,
+  a set of up to 30 EC2 On-Demand Capacity Reservation IDs the GPU nodes launch into, on AWS EKS
+  clusters with `spot_enabled = false`. Removing the attribute, or setting it to `[]`, clears the
+  reservations. The `qovery_cluster` data source reports it. A declared `gpu_override` without
+  `capacity_reservation_ids` clears reservations set outside Terraform on the next apply, and the
+  plan shows their removal: if you set them from the Qovery Console or API, declare them before
+  upgrading. (QOV-2702)
+
 ## [1.13.1] - 2026-12-07
 
 ### Changed

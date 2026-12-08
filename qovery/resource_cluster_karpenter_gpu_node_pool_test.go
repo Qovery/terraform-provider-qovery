@@ -6,6 +6,8 @@ package qovery_test
 import (
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -93,6 +95,110 @@ func testAccGpuEveryFieldOnAPI() *qovery.KarpenterGpuNodePoolOverride {
 		Limits:           qovery.NewKarpenterNodePoolLimits(true, 16, 64, 4),
 		ConsolidateAfter: new("10m"),
 	}
+}
+
+// testAccGpuCapacityReservations is testAccGpuMinimal with capacity_reservation_ids set to ids, an
+// HCL list such as `["cr-0123456789abcdef0"]`.
+func testAccGpuCapacityReservations(ids string) string {
+	return strings.Replace(testAccGpuMinimal, "disk_size_in_gib = 50", "disk_size_in_gib = 50\n  capacity_reservation_ids = "+ids, 1)
+}
+
+// testAccGpuCapacityReservationsOnAPI is the GPU node pool of testAccGpuCapacityReservations as
+// the API holds it, ids sorted.
+func testAccGpuCapacityReservationsOnAPI(ids ...string) *qovery.KarpenterGpuNodePoolOverride {
+	o := testAccGpuMinimalOnAPI()
+	o.CapacityReservationIds = ids
+	return o
+}
+
+// TestAcc_ClusterKarpenterGpuCapacityReservations covers capacity_reservation_ids on a GPU node
+// pool: set, changed, imported, cleared with [], and set outside Terraform then cleared by a
+// configuration without the attribute. On update, the API keeps the saved reservations when the
+// field is absent, so the clearing steps prove the provider clears them explicitly. The reservation
+// IDs are fake: the cluster is never deployed.
+func TestAcc_ClusterKarpenterGpuCapacityReservations(t *testing.T) {
+	t.Parallel()
+
+	const (
+		reservationA = "cr-0123456789abcdef0"
+		reservationB = "cr-0fedcba9876543210"
+	)
+	testName := "cluster-karpenter-gpu-capacity-reservations"
+	var clusterID string
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryClusterDestroy(testAccSpotClusterAddress),
+		Steps: []resource.TestStep{
+			// 1. The reservations reach the API.
+			{
+				Config: testAccClusterKarpenterSpotConfig(testName, "", testAccNoKarpenterExtra, testAccGpuCapacityReservations(fmt.Sprintf("[%q]", reservationA))),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccQoveryClusterExists(testAccSpotClusterAddress),
+					testAccCaptureResourceID(testAccSpotClusterAddress, &clusterID),
+					resource.TestCheckTypeSetElemAttr(testAccSpotClusterAddress, "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.*", reservationA),
+					testAccCheckClusterGpuNodePool(testAccGpuCapacityReservationsOnAPI(reservationA)),
+				),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+			// 2. Changing them updates the API, and the data source reports them.
+			{
+				Config: testAccClusterKarpenterSpotConfig(testName, "", testAccNoKarpenterExtra, testAccGpuCapacityReservations(fmt.Sprintf("[%q, %q]", reservationB, reservationA))) + testAccGpuClusterDataSource,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckClusterGpuNodePool(testAccGpuCapacityReservationsOnAPI(reservationA, reservationB)),
+					resource.TestCheckResourceAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.#", "2"),
+					resource.TestCheckTypeSetElemAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.*", reservationA),
+					resource.TestCheckTypeSetElemAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.*", reservationB),
+				),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+			// 3. Import recovers the reservations.
+			{
+				ResourceName:        testAccSpotClusterAddress,
+				ImportState:         true,
+				ImportStateVerify:   true,
+				ImportStateIdPrefix: fmt.Sprintf("%s,", getTestOrganizationID()),
+				// min/max_running_nodes: see TestAcc_ClusterKarpenterDivergedImport.
+				ImportStateVerifyIgnore: []string{
+					"advanced_settings_json",
+					"min_running_nodes",
+					"max_running_nodes",
+				},
+			},
+			// 4. An empty set clears them.
+			{
+				Config: testAccClusterKarpenterSpotConfig(testName, "", testAccNoKarpenterExtra, testAccGpuCapacityReservations("[]")),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(testAccSpotClusterAddress, "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.#", "0"),
+					testAccCheckClusterGpuNodePool(testAccGpuMinimalOnAPI()),
+				),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+			// 5. Removing the attribute, then setting reservations out of band while the configuration
+			// declares none: the plan shows their removal.
+			{
+				Config: testAccClusterKarpenterSpotConfig(testName, "", testAccNoKarpenterExtra, testAccGpuMinimal),
+				Check: func(_ *terraform.State) error {
+					return testAccSetClusterKarpenterOutOfBand(clusterID, func(parameters *qovery.ClusterFeatureKarpenterParameters) {
+						parameters.QoveryNodePools.GpuOverride = testAccGpuCapacityReservationsOnAPI(reservationA)
+					})
+				},
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(testAccSpotClusterAddress, plancheck.ResourceActionUpdate),
+						testAccExpectPlannedChange(testAccNodePoolPath("gpu_override").AtMapKey("capacity_reservation_ids"), []any{reservationA}, nil),
+					},
+				},
+				ExpectNonEmptyPlan: true,
+			},
+			// 6. The corrective apply clears them, since the configuration declares none.
+			{
+				Config:           testAccClusterKarpenterSpotConfig(testName, "", testAccNoKarpenterExtra, testAccGpuMinimal),
+				Check:            testAccCheckClusterGpuNodePool(testAccGpuMinimalOnAPI()),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+		},
+	})
 }
 
 // TestAcc_ClusterKarpenterGpuNodePool covers the lifecycle of a GPU node pool declared in
@@ -287,6 +393,7 @@ func testAccCheckClusterGpuNodePool(want *qovery.KarpenterGpuNodePoolOverride) r
 		for i := range got.Requirements {
 			got.Requirements[i].AdditionalProperties = nil
 		}
+		slices.Sort(got.CapacityReservationIds)
 		if !reflect.DeepEqual(got, want) {
 			return fmt.Errorf("%s: GPU node pool on the API is %s, want %s", resourceName, testAccFormatGpuNodePool(got), testAccFormatGpuNodePool(want))
 		}
