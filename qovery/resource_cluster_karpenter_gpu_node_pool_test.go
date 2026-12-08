@@ -147,6 +147,8 @@ func TestAcc_ClusterKarpenterGpuCapacityReservations(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccCheckClusterGpuNodePool(testAccGpuCapacityReservationsOnAPI(reservationA, reservationB)),
 					resource.TestCheckResourceAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.#", "2"),
+					resource.TestCheckTypeSetElemAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.*", reservationA),
+					resource.TestCheckTypeSetElemAttr("data.qovery_cluster.test", "features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids.*", reservationB),
 				),
 				ConfigPlanChecks: testAccEmptyPlanAfterApply,
 			},

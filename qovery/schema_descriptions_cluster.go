@@ -154,6 +154,7 @@ const (
 	// karpenterGpuCapacityReservationIDsNote documents the Qovery API rules on the reservations
 	// and how the GPU node pool moves its nodes when they change.
 	karpenterGpuCapacityReservationIDsNote = " AWS EKS clusters only, and `spot_enabled` must be false. At most 30 IDs, each `cr-` followed by 17 lowercase hexadecimal characters. " +
+		"Leaving the attribute out clears the reservations saved in Qovery, including those set from the Console. " +
 		"Changes apply at the next cluster update: adding IDs moves no running node, and removing or changing them replaces the GPU nodes running in a reservation no longer listed, starting the new node first. " +
 		"A reservation that matches no launch (other zone or instance type, expired) is skipped, and the nodes fall back to on-demand capacity."
 )
