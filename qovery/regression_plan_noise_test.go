@@ -31,7 +31,8 @@ func preservesState(m planmodifier.Describer) bool {
 		useStateUnlessRepositoryChangesModifier,
 		useNonNullStateForUnknownBoolModifier,
 		smartAllowApiOverrideModifier,
-		gitContainerImageModifier:
+		gitContainerImageModifier,
+		portPublicPathModifier:
 		return true
 	// These plan the q-core default when the attribute is omitted, which keeps the plan
 	// known like a schema Default does.

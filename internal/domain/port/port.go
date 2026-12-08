@@ -58,6 +58,9 @@ type Port struct {
 	Protocol     *Protocol
 	Name         *string
 	ExternalPort *int32
+	// PublicPath and PublicPathRewrite are set by the API on public HTTP and GRPC ports only.
+	PublicPath        *string
+	PublicPathRewrite *string
 }
 
 // Validate returns an error to tell whether the Port domain model is valid or not.
@@ -96,8 +99,10 @@ type (
 		Protocol           string
 		IsDefault          bool
 
-		Name         *string
-		ExternalPort *int32
+		Name              *string
+		ExternalPort      *int32
+		PublicPath        *string
+		PublicPathRewrite *string
 	}
 )
 
@@ -121,6 +126,8 @@ func NewPort(params NewPortParams) (*Port, error) {
 		Name:               params.Name,
 		ExternalPort:       params.ExternalPort,
 		IsDefault:          params.IsDefault,
+		PublicPath:         params.PublicPath,
+		PublicPathRewrite:  params.PublicPathRewrite,
 	}
 
 	if err := v.Validate(); err != nil {
@@ -140,6 +147,10 @@ type UpsertRequest struct {
 	Protocol     *string
 	Name         *string
 	ExternalPort *int32
+	// A nil PublicPath or PublicPathRewrite is omitted from the request, and q-core then stores
+	// its default: "/" for the path, none for the rewrite.
+	PublicPath        *string
+	PublicPathRewrite *string
 }
 
 // Validate returns an error to tell whether the UpsertRequest is valid or not.

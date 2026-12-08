@@ -225,6 +225,7 @@ func (r containerResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				NestedObject: schema.NestedAttributeObject{
 					Validators: []validator.Object{
 						validators.PortExternalPortValidator{},
+						validators.PortPublicPathValidator{},
 					},
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
@@ -275,6 +276,24 @@ func (r containerResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 							// forces one default port (see smartAllowApiOverrideModifier).
 							PlanModifiers: []planmodifier.Bool{
 								SmartAllowApiOverride(),
+							},
+						},
+						"public_path": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPath + portPublicPathDefaultNote,
+							Optional:            true,
+							Computed:            true,
+							// Documented exception to the config-is-source-of-truth rule (see portPublicPathModifier).
+							PlanModifiers: []planmodifier.String{
+								PortPublicPathFromState(),
+							},
+						},
+						"public_path_rewrite": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPathRewrite + portPublicPathRewriteDefaultNote,
+							Optional:            true,
+							Computed:            true,
+							// Documented exception to the config-is-source-of-truth rule (see portPublicPathModifier).
+							PlanModifiers: []planmodifier.String{
+								PortPublicPathRewriteFromState(),
 							},
 						},
 					},

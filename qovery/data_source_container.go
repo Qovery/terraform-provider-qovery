@@ -193,6 +193,14 @@ func (r containerDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 							MarkdownDescription: dataSourcePortIsDefaultDescription("container"),
 							Computed:            true,
 						},
+						"public_path": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPath,
+							Computed:            true,
+						},
+						"public_path_rewrite": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPathRewrite,
+							Computed:            true,
+						},
 					},
 				},
 			},

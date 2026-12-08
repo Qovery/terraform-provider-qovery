@@ -101,3 +101,58 @@ resource "qovery_container" "my_git_container" {
 
 # A container switches in place between the two, keeping its id, volumes and built-in variables:
 # replace registry_id, image_name and tag with source and build_settings, or the reverse.
+
+# Two services can share one custom domain by serving different paths: the API answers on
+# shop.example.com/api and the frontend on everything else. Sharing a domain needs an
+# environment that routes its services through one router.
+# public_path_rewrite = "/" strips /api before the request reaches the API.
+resource "qovery_container" "shop_api" {
+  environment_id = qovery_environment.my_environment.id
+  registry_id    = qovery_container_registry.my_container_registry.id
+  name           = "shop-api"
+  image_name     = "my-org/shop-api"
+  tag            = "1.0.0"
+
+  ports = [
+    {
+      internal_port       = 8080
+      external_port       = 443
+      publicly_accessible = true
+      public_path         = "/api"
+      public_path_rewrite = "/"
+    }
+  ]
+
+  custom_domains = [
+    {
+      domain = "shop.example.com"
+    }
+  ]
+
+  healthchecks = {}
+}
+
+resource "qovery_container" "shop_frontend" {
+  environment_id = qovery_environment.my_environment.id
+  registry_id    = qovery_container_registry.my_container_registry.id
+  name           = "shop-frontend"
+  image_name     = "my-org/shop-frontend"
+  tag            = "1.0.0"
+
+  ports = [
+    {
+      internal_port       = 3000
+      external_port       = 443
+      publicly_accessible = true
+      public_path         = "/"
+    }
+  ]
+
+  custom_domains = [
+    {
+      domain = "shop.example.com"
+    }
+  ]
+
+  healthchecks = {}
+}

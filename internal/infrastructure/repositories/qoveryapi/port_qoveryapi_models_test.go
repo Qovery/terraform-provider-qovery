@@ -1,6 +1,7 @@
 package qoveryapi
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/AlekSi/pointer"
@@ -109,4 +110,49 @@ func TestNewQoveryPortsRequestFromDomain(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Regression: q-core rebuilds each port from the request and resets an omitted path to "/", so
+// the container request must carry the path held by the domain request.
+func TestNewQoveryPortRequestFromDomain_PublicPath(t *testing.T) {
+	t.Parallel()
+
+	req, err := newQoveryPortRequestFromDomain(port.UpsertRequest{
+		Id:                 new("11111111-1111-1111-1111-111111111111"),
+		InternalPort:       8080,
+		PubliclyAccessible: true,
+		Protocol:           new("HTTP"),
+		ExternalPort:       new(int32(443)),
+		PublicPath:         new("/api"),
+		PublicPathRewrite:  new("/"),
+	})
+	require.NoError(t, err)
+	body, err := json.Marshal(req)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"public_path":"/api"`)
+	assert.Contains(t, string(body), `"public_path_rewrite":"/"`)
+
+	req, err = newQoveryPortRequestFromDomain(port.UpsertRequest{InternalPort: 8080, PubliclyAccessible: true})
+	require.NoError(t, err)
+	body, err = json.Marshal(req)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), "public_path")
+}
+
+func TestNewDomainPortFromQovery_PublicPath(t *testing.T) {
+	t.Parallel()
+
+	got, err := newDomainPortFromQovery(qovery.ServicePort{
+		Id:                 "11111111-1111-1111-1111-111111111111",
+		InternalPort:       8080,
+		Protocol:           qovery.PORTPROTOCOLENUM_HTTP,
+		PubliclyAccessible: true,
+		PublicPath:         new("/api"),
+		PublicPathRewrite:  new("/"),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, got.PublicPath)
+	require.NotNil(t, got.PublicPathRewrite)
+	assert.Equal(t, "/api", *got.PublicPath)
+	assert.Equal(t, "/", *got.PublicPathRewrite)
 }

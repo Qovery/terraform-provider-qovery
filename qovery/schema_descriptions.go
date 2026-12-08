@@ -261,6 +261,8 @@ type portDescription struct {
 	PubliclyAccessible string
 	Protocol           string
 	IsDefault          string
+	PublicPath         string
+	PublicPathRewrite  string
 }
 
 func portDescriptions(kind string) portDescription {
@@ -273,9 +275,21 @@ func portDescriptions(kind string) portDescription {
 		PubliclyAccessible: "Whether the port is exposed to the internet.",
 		Protocol:           "Protocol of the port.",
 		// Documented exception to the config-is-source-of-truth rule.
-		IsDefault: fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
+		IsDefault:         fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
+		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Services can share a custom domain by serving different paths. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`.",
+		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`.",
 	}
 }
+
+// portPublicPathOmittedNote documents the PortPublicPathFromState plan modifiers, an exception to
+// the config-is-source-of-truth rule.
+const portPublicPathOmittedNote = " When omitted, the port keeps its current value, which can be set outside Terraform"
+
+// portPublicPathDefaultNote completes portPublicPathOmittedNote for public_path.
+const portPublicPathDefaultNote = portPublicPathOmittedNote + " (`/` on a new port). Set `/` to reset it."
+
+// portPublicPathRewriteDefaultNote completes portPublicPathOmittedNote for public_path_rewrite.
+const portPublicPathRewriteDefaultNote = portPublicPathOmittedNote + "."
 
 // dataSourcePortIsDefaultDescription describes ports.is_default on a data source.
 func dataSourcePortIsDefaultDescription(kind string) string {

@@ -41,6 +41,8 @@ func newQoveryPortRequestFromDomain(request port.UpsertRequest) (*qovery.Service
 		InternalPort:       request.InternalPort,
 		ExternalPort:       request.ExternalPort,
 		IsDefault:          new(request.IsDefault),
+		PublicPath:         request.PublicPath,
+		PublicPathRewrite:  request.PublicPathRewrite,
 	}, nil
 }
 
@@ -71,5 +73,7 @@ func newDomainPortFromQovery(qoveryPort qovery.ServicePort) (*port.Port, error) 
 		InternalPort:       qoveryPort.InternalPort,
 		ExternalPort:       qoveryPort.ExternalPort,
 		IsDefault:          isDefault,
+		PublicPath:         qoveryPort.PublicPath,
+		PublicPathRewrite:  qoveryPort.PublicPathRewrite,
 	})
 }
