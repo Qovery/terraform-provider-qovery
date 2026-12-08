@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -383,4 +384,25 @@ func TestConvertResponseToApplicationPortsKeepsClearedRewrite(t *testing.T) {
 	got = convertResponseToApplicationPorts(nil, []qovery.ServicePort{{Id: "id", Name: new("api"), InternalPort: 8080, Protocol: qovery.PORTPROTOCOLENUM_HTTP, PubliclyAccessible: true}})
 	require.Len(t, got, 1)
 	assert.True(t, got[0].PublicPathRewrite.IsNull())
+}
+
+// The planned ports hold rewrites kept from the state, so the check sees a conflict the
+// configuration alone does not show.
+func TestValidatePortsPathRewritePlan(t *testing.T) {
+	t.Parallel()
+
+	sch := testPublicPathPortsSchema()
+	s := types.StringValue
+	plan := newTestPlan(t, sch, map[string]attr.Value{"ports": testPublicPathPorts(
+		testPublicPathPort{name: s("api"), internalPort: 8080, protocol: s("HTTP"), publicPath: s("/api"), rewrite: s("/")},
+		testPublicPathPort{name: s("web"), internalPort: 3000, protocol: s("HTTP"), publicPath: s("/web"), rewrite: s("/v1")},
+	)})
+
+	var diags diag.Diagnostics
+	validatePortsPathRewritePlan(context.Background(), plan, &diags)
+	require.True(t, diags.HasError())
+
+	diags = nil
+	validatePortsPathRewritePlan(context.Background(), tfsdk.Plan{Schema: sch, Raw: tftypes.NewValue(sch.Type().TerraformType(context.Background()), nil)}, &diags)
+	assert.False(t, diags.HasError())
 }

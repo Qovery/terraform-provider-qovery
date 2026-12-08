@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/port"
+	"github.com/qovery/terraform-provider-qovery/qovery/validators"
 )
 
 // defaultPortPublicPath is the path q-core stores on a public HTTP or GRPC port whose path is
@@ -116,6 +119,42 @@ func publicPathRewriteFromAPI(api types.String, prior types.String) types.String
 		return prior
 	}
 	return api
+}
+
+// validatePortsPathRewritePlan checks the planned ports, which hold the rewrites kept from the
+// state, against the single rewrite q-core allows per service.
+func validatePortsPathRewritePlan(ctx context.Context, plan tfsdk.Plan, diags *diag.Diagnostics) {
+	if plan.Raw.IsNull() {
+		return
+	}
+	var ports types.List
+	diags.Append(plan.GetAttribute(ctx, path.Root("ports"), &ports)...)
+	if diags.HasError() {
+		return
+	}
+	validators.CheckSamePathRewrite(ports, path.Root("ports"), diags)
+}
+
+// priorPortRewrite is the rewrite a port held before a refresh, with the identity used to find it.
+type priorPortRewrite struct {
+	id, name string
+	rewrite  types.String
+}
+
+// priorRewriteOf returns the prior rewrite of the port with this ID, or failing that, of the one
+// with this name, the order reorderPortsPreservingState matches ports in.
+func priorRewriteOf(prior []priorPortRewrite, id, name string) types.String {
+	for _, p := range prior {
+		if id != "" && p.id == id {
+			return p.rewrite
+		}
+	}
+	for _, p := range prior {
+		if name != "" && p.name == name {
+			return p.rewrite
+		}
+	}
+	return types.StringNull()
 }
 
 // portIdentityKey identifies a port across the configuration and the state.

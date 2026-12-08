@@ -222,9 +222,6 @@ func (r containerResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"ports": schema.ListNestedAttribute{
 				MarkdownDescription: ports.List,
 				Optional:            true,
-				Validators: []validator.List{
-					validators.PortsSamePathRewriteValidator{},
-				},
 				NestedObject: schema.NestedAttributeObject{
 					Validators: []validator.Object{
 						validators.PortExternalPortValidator{},
@@ -759,8 +756,10 @@ func (r containerResource) ConfigValidators(_ context.Context) []resource.Config
 
 // ModifyPlan enforces KEDA autoscaling constraints at plan time so the backend
 // never rejects them mid-apply (which would leave the service partially mutated),
-// and warns about advanced_settings_json keys that are unknown for this service type.
+// rejects ports with different path rewrites, and warns about advanced_settings_json keys that
+// are unknown for this service type.
 func (r containerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	validateAutoscalingPlan(ctx, req.Plan, &resp.Diagnostics)
+	validatePortsPathRewritePlan(ctx, req.Plan, &resp.Diagnostics)
 	warnUnknownAdvancedSettings(ctx, r.advancedSettingsService, domain.CONTAINER, req.Config, &resp.Diagnostics)
 }

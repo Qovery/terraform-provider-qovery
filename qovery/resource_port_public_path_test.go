@@ -3,13 +3,11 @@
 package qovery_test
 
 import (
-	"context"
 	"fmt"
 	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/qovery/qovery-client-go"
 )
 
 // publicPathPort is a public HTTP port. path and rewrite are omitted from the config when nil.
@@ -174,25 +172,21 @@ func testAccSetApplicationPortPublicPathOutOfBand(applicationID, publicPath stri
 	if applicationID == "" {
 		return fmt.Errorf("application id was not captured from state")
 	}
-	ctx := context.Background()
-	app, _, err := qoveryAPIClient.ApplicationMainCallsAPI.GetApplication(ctx, applicationID).Execute()
+	app, err := testAccGetApplicationFromAPI(applicationID)
 	if err != nil {
-		return fmt.Errorf("failed to read application %s: %w", applicationID, err)
+		return err
 	}
 
-	ports := app.GetPorts()
-	for i := range ports {
-		if ports[i].PubliclyAccessible {
-			ports[i].PublicPath = &publicPath
+	// Send the current settings and groups, so only the port path changes.
+	request := testAccApplicationEditRequest(app, testAccServiceGroups{
+		labels:      labelsGroupResponseIDs(app.LabelsGroups),
+		annotations: annotationsGroupResponseIDs(app.AnnotationsGroups),
+	})
+	for i := range request.Ports {
+		if request.Ports[i].PubliclyAccessible {
+			request.Ports[i].PublicPath = &publicPath
 			break
 		}
 	}
-	request := *qovery.NewApplicationEditRequestWithDefaults()
-	request.Name = &app.Name
-	request.Healthchecks = app.Healthchecks
-	request.Ports = ports
-	if _, _, err := qoveryAPIClient.ApplicationMainCallsAPI.EditApplication(ctx, applicationID).ApplicationEditRequest(request).Execute(); err != nil {
-		return fmt.Errorf("failed to set the port path of application %s out of band: %w", applicationID, err)
-	}
-	return nil
+	return testAccEditApplication(applicationID, request)
 }

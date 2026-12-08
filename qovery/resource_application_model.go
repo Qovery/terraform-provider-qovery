@@ -587,13 +587,12 @@ func convertResponseToApplicationPorts(initialState []ApplicationPort, ports []q
 		servicePortToApplicationPort,
 		stateIDs, stateNames,
 	)
+	prior := make([]priorPortRewrite, 0, len(initialState))
+	for _, s := range initialState {
+		prior = append(prior, priorPortRewrite{s.Id.ValueString(), s.Name.ValueString(), s.PublicPathRewrite})
+	}
 	for i := range list {
-		for _, s := range initialState {
-			if s.Id.ValueString() == list[i].Id.ValueString() || s.Name.ValueString() == list[i].Name.ValueString() {
-				list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, s.PublicPathRewrite)
-				break
-			}
-		}
+		list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, priorRewriteOf(prior, list[i].Id.ValueString(), list[i].Name.ValueString()))
 	}
 	return list
 }

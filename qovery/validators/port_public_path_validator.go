@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -82,27 +84,15 @@ func (v PortPublicPathValidator) ValidateObject(_ context.Context, req validator
 	)
 }
 
-// PortsSamePathRewriteValidator rejects ports of one service with different non-empty
-// public_path_rewrite values: q-core allows a single rewrite per service (PortDomain).
-type PortsSamePathRewriteValidator struct{}
-
-// Description returns a plain text description of the validator's behavior.
-func (v PortsSamePathRewriteValidator) Description(_ context.Context) string {
-	return "all ports that set public_path_rewrite must set the same value"
-}
-
-// MarkdownDescription returns a markdown formatted description of the validator's behavior.
-func (v PortsSamePathRewriteValidator) MarkdownDescription(_ context.Context) string {
-	return "all ports that set `public_path_rewrite` must set the same value"
-}
-
-// ValidateList checks the configured rewrites of all ports.
-func (v PortsSamePathRewriteValidator) ValidateList(_ context.Context, req validator.ListRequest, resp *validator.ListResponse) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+// CheckSamePathRewrite rejects ports of one service with different non-empty
+// public_path_rewrite values: q-core allows a single rewrite per service (PortDomain). Run it on
+// the planned ports, so rewrites kept from the state are checked too.
+func CheckSamePathRewrite(ports types.List, portsPath path.Path, diags *diag.Diagnostics) {
+	if ports.IsNull() || ports.IsUnknown() {
 		return
 	}
 	first := ""
-	for i, element := range req.ConfigValue.Elements() {
+	for i, element := range ports.Elements() {
 		object, ok := element.(types.Object)
 		if !ok || object.IsNull() || object.IsUnknown() {
 			continue
@@ -116,10 +106,10 @@ func (v PortsSamePathRewriteValidator) ValidateList(_ context.Context, req valid
 			continue
 		}
 		if rewrite.ValueString() != first {
-			resp.Diagnostics.AddAttributeError(
-				req.Path.AtListIndex(i).AtName("public_path_rewrite"),
+			diags.AddAttributeError(
+				portsPath.AtListIndex(i).AtName("public_path_rewrite"),
 				"Invalid Port Configuration",
-				"All ports of a service must use the same public_path_rewrite: Qovery supports one rewrite per service. Found \""+first+"\" and \""+rewrite.ValueString()+"\".",
+				"All ports of a service must use the same public_path_rewrite: Qovery supports one rewrite per service. Found \""+first+"\" and \""+rewrite.ValueString()+"\", which can come from the state when the attribute is omitted.",
 			)
 			return
 		}

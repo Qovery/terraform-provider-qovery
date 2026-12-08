@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -83,7 +84,7 @@ func TestPortPublicPathValidator(t *testing.T) {
 	}
 }
 
-func TestPortsSamePathRewriteValidator(t *testing.T) {
+func TestCheckSamePathRewrite(t *testing.T) {
 	t.Parallel()
 
 	s := types.StringValue
@@ -98,26 +99,35 @@ func TestPortsSamePathRewriteValidator(t *testing.T) {
 	}
 
 	testCases := []struct {
-		TestName    string
-		ConfigValue types.List
-		ExpectError bool
+		TestName   string
+		Ports      types.List
+		ErrorPaths []string
 	}{
-		{TestName: "same_rewrite", ConfigValue: list(s("/"), s("/"))},
-		{TestName: "one_rewrite", ConfigValue: list(s("/"), null, s(""))},
-		{TestName: "different_rewrites", ConfigValue: list(s("/"), null, s("/v1")), ExpectError: true},
-		{TestName: "null_list", ConfigValue: types.ListNull(types.ObjectType{AttrTypes: publicPathPortAttrTypes})},
+		{TestName: "same_rewrite", Ports: list(s("/"), s("/"))},
+		{TestName: "one_rewrite", Ports: list(s("/"), null, s(""))},
+		{TestName: "different_rewrites", Ports: list(s("/"), null, s("/v1")), ErrorPaths: []string{"ports[2].public_path_rewrite"}},
+		{TestName: "unknown_rewrite_is_skipped", Ports: list(s("/"), types.StringUnknown())},
+		{TestName: "null_list", Ports: types.ListNull(types.ObjectType{AttrTypes: publicPathPortAttrTypes})},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.TestName, func(t *testing.T) {
 			t.Parallel()
 
-			resp := &validator.ListResponse{}
-			PortsSamePathRewriteValidator{}.ValidateList(context.Background(), validator.ListRequest{
-				Path:        path.Root("ports"),
-				ConfigValue: tc.ConfigValue,
-			}, resp)
-			assert.Equal(t, tc.ExpectError, resp.Diagnostics.HasError())
+			var diags diag.Diagnostics
+			CheckSamePathRewrite(tc.Ports, path.Root("ports"), &diags)
+
+			errorPaths := make([]string, 0, diags.ErrorsCount())
+			for _, d := range diags.Errors() {
+				if withPath, ok := d.(interface{ Path() path.Path }); ok {
+					errorPaths = append(errorPaths, withPath.Path().String())
+				}
+			}
+			if len(tc.ErrorPaths) == 0 {
+				assert.Empty(t, errorPaths)
+				return
+			}
+			assert.Equal(t, tc.ErrorPaths, errorPaths)
 		})
 	}
 }

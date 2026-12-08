@@ -148,7 +148,8 @@ type UpsertRequest struct {
 	Name         *string
 	ExternalPort *int32
 	// A nil PublicPath or PublicPathRewrite is omitted from the request, and q-core then stores
-	// its default: "/" for the path, none for the rewrite.
+	// its default on a public HTTP or GRPC port: "/" for the path, none for the rewrite. Other
+	// ports have no path.
 	PublicPath        *string
 	PublicPathRewrite *string
 }
