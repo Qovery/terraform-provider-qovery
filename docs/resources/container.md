@@ -113,8 +113,8 @@ resource "qovery_container" "my_git_container" {
 # replace registry_id, image_name and tag with source and build_settings, or the reverse.
 
 # Two services can share one custom domain by serving different paths: the API answers on
-# shop.example.com/api and the frontend on everything else. Sharing a domain needs an
-# environment that routes its services through one router.
+# shop.example.com/api and the frontend on everything else. Sharing a domain needs HTTP ports
+# and an environment that routes its services through one router.
 # public_path_rewrite = "/" strips /api before the request reaches the API.
 resource "qovery_container" "shop_api" {
   environment_id = qovery_environment.my_environment.id
@@ -681,8 +681,8 @@ Optional:
 - `protocol` (String) Protocol of the port.
 	- Can be: `GRPC`, `HTTP`, `TCP`, `UDP`.
 	- Default: `HTTP`.
-- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Services can share a custom domain by serving different paths. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`. When omitted, the port keeps its current value, which can be set outside Terraform (`/` on a new port). Set `/` to reset it.
-- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`. When omitted, the port keeps its current value, which can be set outside Terraform.
+- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router. When omitted, the port keeps its current value, which can be set outside Terraform (`/` on a new port). Set `/` to reset it.
+- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`, or be empty to remove the rewrite. When omitted, the port keeps its current value, which can be set outside Terraform.
 
 Read-Only:
 

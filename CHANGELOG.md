@@ -25,10 +25,11 @@ explained in the matching upgrade guide.
   upgrading. (QOV-2702)
 - `ports` of `qovery_application` and `qovery_container`, and of their data sources, take
   `public_path` and `public_path_rewrite`, so services can share a custom domain by serving
-  different paths. An omitted value keeps the one stored on the port; set `public_path = "/"`
-  to reset it. Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a
-  value without a leading `/`, and a rewrite without a path. `qovery_helm` ports are not
-  covered: the Qovery API has no path on them. (QOV-2571)
+  different paths on `HTTP` ports. An omitted value keeps the one stored on the port; set
+  `public_path = "/"` to reset the path and `public_path_rewrite = ""` to remove the rewrite.
+  Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
+  leading `/`, and a rewrite without a path. Paths on `qovery_helm` ports are not supported
+  yet. (QOV-2571)
 
 ### Fixed
 

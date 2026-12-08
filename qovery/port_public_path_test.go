@@ -57,6 +57,11 @@ func TestApplicationPortCreateRequestPublicPath(t *testing.T) {
 	assert.Equal(t, "/api", req.GetPublicPath())
 	assert.Equal(t, "/", req.GetPublicPathRewrite())
 
+	// An empty rewrite removes it: none is sent.
+	req, err = publicHTTPApplicationPort(types.StringValue("/api"), types.StringValue("")).toCreateRequest()
+	require.NoError(t, err)
+	assert.Nil(t, req.PublicPathRewrite)
+
 	// An unknown value (a new port the plan could not resolve) is omitted: q-core picks its default.
 	req, err = publicHTTPApplicationPort(types.StringUnknown(), types.StringNull()).toCreateRequest()
 	require.NoError(t, err)
@@ -223,6 +228,34 @@ func TestPortPublicPathFromState(t *testing.T) {
 			ExpectRewrite: s("/"),
 		},
 		{
+			// A GRPC port added beside the HTTP port on 8080 must not take its path.
+			TestName: "port_beside_one_on_the_same_internal_port_plans_the_default",
+			Config: []testPublicPathPort{
+				{name: s("grpc"), internalPort: 8080, protocol: s("GRPC"), publicPath: null, rewrite: null},
+				{name: s("api"), internalPort: 8080, protocol: http, publicPath: null, rewrite: null},
+			},
+			State:         state,
+			ExpectPath:    s("/"),
+			ExpectRewrite: null,
+		},
+		{
+			TestName: "fallback_needs_a_single_unclaimed_port",
+			Config:   []testPublicPathPort{{name: s("renamed"), internalPort: 8080, protocol: http, publicPath: null, rewrite: null}},
+			State: testPublicPathPorts(
+				testPublicPathPort{name: s("a"), internalPort: 8080, protocol: http, publicPath: s("/a"), rewrite: null},
+				testPublicPathPort{name: s("b"), internalPort: 8080, protocol: http, publicPath: s("/b"), rewrite: null},
+			),
+			ExpectPath:    s("/"),
+			ExpectRewrite: null,
+		},
+		{
+			TestName:      "cleared_rewrite_is_kept",
+			Config:        []testPublicPathPort{{name: s("api"), internalPort: 8080, protocol: http, publicPath: null, rewrite: null}},
+			State:         testPublicPathPorts(testPublicPathPort{name: s("api"), internalPort: 8080, protocol: http, publicPath: s("/api"), rewrite: s("")}),
+			ExpectPath:    s("/api"),
+			ExpectRewrite: s(""),
+		},
+		{
 			TestName:      "new_port_plans_the_qovery_default",
 			Config:        []testPublicPathPort{{name: s("new"), internalPort: 9000, protocol: http, publicPath: null, rewrite: null}},
 			State:         state,
@@ -318,4 +351,25 @@ func TestPortPublicPathFromState(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestConvertResponseToApplicationPortsKeepsClearedRewrite(t *testing.T) {
+	t.Parallel()
+
+	prior := publicHTTPApplicationPort(types.StringValue("/api"), types.StringValue(""))
+	got := convertResponseToApplicationPorts([]ApplicationPort{prior}, []qovery.ServicePort{{
+		Id:                 prior.Id.ValueString(),
+		Name:               new("api"),
+		InternalPort:       8080,
+		Protocol:           qovery.PORTPROTOCOLENUM_HTTP,
+		PubliclyAccessible: true,
+		PublicPath:         new("/api"),
+	}})
+	require.Len(t, got, 1)
+	assert.Equal(t, types.StringValue(""), got[0].PublicPathRewrite)
+
+	// Without a prior empty rewrite, the API's missing rewrite stays null.
+	got = convertResponseToApplicationPorts(nil, []qovery.ServicePort{{Id: "id", Name: new("api"), InternalPort: 8080, Protocol: qovery.PORTPROTOCOLENUM_HTTP, PubliclyAccessible: true}})
+	require.Len(t, got, 1)
+	assert.True(t, got[0].PublicPathRewrite.IsNull())
 }

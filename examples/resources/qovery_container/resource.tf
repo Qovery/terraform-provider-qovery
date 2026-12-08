@@ -103,8 +103,8 @@ resource "qovery_container" "my_git_container" {
 # replace registry_id, image_name and tag with source and build_settings, or the reverse.
 
 # Two services can share one custom domain by serving different paths: the API answers on
-# shop.example.com/api and the frontend on everything else. Sharing a domain needs an
-# environment that routes its services through one router.
+# shop.example.com/api and the frontend on everything else. Sharing a domain needs HTTP ports
+# and an environment that routes its services through one router.
 # public_path_rewrite = "/" strips /api before the request reaches the API.
 resource "qovery_container" "shop_api" {
   environment_id = qovery_environment.my_environment.id

@@ -528,7 +528,7 @@ func (port ApplicationPort) toCreateRequest() (*qovery.ServicePortRequestPortsIn
 		PubliclyAccessible: ToBool(port.PubliclyAccessible),
 		IsDefault:          ToBoolPointer(port.IsDefault),
 		PublicPath:         ToStringPointer(port.PublicPath),
-		PublicPathRewrite:  ToStringPointer(port.PublicPathRewrite),
+		PublicPathRewrite:  publicPathRewriteRequest(port.PublicPathRewrite),
 	}, nil
 }
 
@@ -549,7 +549,7 @@ func (port ApplicationPort) toUpdateRequest() (*qovery.ServicePort, error) {
 		// q-core rebuilds each port from the request and resets an omitted path to "/", so the
 		// plan carries the stored value (see PortPublicPathFromState).
 		PublicPath:        ToStringPointer(port.PublicPath),
-		PublicPathRewrite: ToStringPointer(port.PublicPathRewrite),
+		PublicPathRewrite: publicPathRewriteRequest(port.PublicPathRewrite),
 	}, nil
 }
 
@@ -579,7 +579,7 @@ func convertResponseToApplicationPorts(initialState []ApplicationPort, ports []q
 		stateNames[i] = s.Name.ValueString()
 	}
 
-	return reorderPortsPreservingState(
+	list := reorderPortsPreservingState(
 		ports,
 		func(p qovery.ServicePort) portIdentity {
 			return portIdentity{p.Id, ptrStringValue(p.Name), p.InternalPort}
@@ -587,4 +587,13 @@ func convertResponseToApplicationPorts(initialState []ApplicationPort, ports []q
 		servicePortToApplicationPort,
 		stateIDs, stateNames,
 	)
+	for i := range list {
+		for _, s := range initialState {
+			if s.Id.ValueString() == list[i].Id.ValueString() || s.Name.ValueString() == list[i].Name.ValueString() {
+				list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, s.PublicPathRewrite)
+				break
+			}
+		}
+	}
+	return list
 }

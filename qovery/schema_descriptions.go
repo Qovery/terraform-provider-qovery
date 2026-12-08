@@ -276,8 +276,8 @@ func portDescriptions(kind string) portDescription {
 		Protocol:           "Protocol of the port.",
 		// Documented exception to the config-is-source-of-truth rule.
 		IsDefault:         fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
-		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Services can share a custom domain by serving different paths. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`.",
-		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`.",
+		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router.",
+		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`, or be empty to remove the rewrite.",
 	}
 }
 

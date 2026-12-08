@@ -50,6 +50,8 @@ func TestPortPublicPathValidator(t *testing.T) {
 		{TestName: "path_on_private_http", ConfigValue: publicPathPort(private, s("HTTP"), s("/api"), null), ErrorPaths: []string{"ports[0].public_path"}},
 		{TestName: "path_without_leading_slash", ConfigValue: publicPathPort(public, s("HTTP"), s("api"), null), ErrorPaths: []string{"ports[0].public_path"}},
 		{TestName: "rewrite_without_leading_slash", ConfigValue: publicPathPort(public, s("HTTP"), s("/api"), s("v1")), ErrorPaths: []string{"ports[0].public_path_rewrite"}},
+		{TestName: "empty_rewrite_removes_it", ConfigValue: publicPathPort(public, s("HTTP"), s("/api"), s(""))},
+		{TestName: "empty_rewrite_alone", ConfigValue: publicPathPort(public, s("HTTP"), null, s(""))},
 		{TestName: "rewrite_without_path", ConfigValue: publicPathPort(public, s("HTTP"), null, s("/")), ErrorPaths: []string{"ports[0].public_path_rewrite"}},
 		{TestName: "rewrite_alone_on_tcp", ConfigValue: publicPathPort(public, s("TCP"), null, s("/")), ErrorPaths: []string{"ports[0].public_path_rewrite", "ports[0].public_path_rewrite"}},
 		{TestName: "unknown_values_are_skipped", ConfigValue: publicPathPort(types.BoolUnknown(), types.StringUnknown(), types.StringUnknown(), null)},

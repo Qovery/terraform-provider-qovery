@@ -85,7 +85,7 @@ func (p Port) toUpsertRequest() port.UpsertRequest {
 		PubliclyAccessible: ToBool(p.PubliclyAccessible),
 		IsDefault:          ToBool(p.IsDefault),
 		PublicPath:         ToStringPointer(p.PublicPath),
-		PublicPathRewrite:  ToStringPointer(p.PublicPathRewrite),
+		PublicPathRewrite:  publicPathRewriteRequest(p.PublicPathRewrite),
 	}
 }
 
@@ -183,7 +183,7 @@ func convertDomainPortsToPortList(ctx context.Context, initialState types.List, 
 	}
 
 	stateIDs, stateNames := extractPortStateIdentifiers(ctx, initialState)
-	return reorderPortsPreservingState(
+	list := reorderPortsPreservingState(
 		[]port.Port(ports),
 		func(p port.Port) portIdentity {
 			return portIdentity{p.ID.String(), ptrStringValue(p.Name), p.InternalPort}
@@ -191,6 +191,16 @@ func convertDomainPortsToPortList(ctx context.Context, initialState types.List, 
 		convertDomainPortToPort,
 		stateIDs, stateNames,
 	)
+	statePorts := toPortList(initialState)
+	for i := range list {
+		for _, s := range statePorts {
+			if s.Id.ValueString() == list[i].Id.ValueString() || s.Name.ValueString() == list[i].Name.ValueString() {
+				list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, s.PublicPathRewrite)
+				break
+			}
+		}
+	}
+	return list
 }
 
 // extractPortStateIdentifiers extracts IDs and names from a Terraform state port list.

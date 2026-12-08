@@ -32,7 +32,8 @@ func (v PortPublicPathValidator) ValidateObject(_ context.Context, req validator
 	publicPath, _ := attrs["public_path"].(types.String)
 	publicPathRewrite, _ := attrs["public_path_rewrite"].(types.String)
 	pathSet := !publicPath.IsNull()
-	rewriteSet := !publicPathRewrite.IsNull()
+	// An empty rewrite clears it: the provider sends no rewrite.
+	rewriteSet := !publicPathRewrite.IsNull() && publicPathRewrite.ValueString() != ""
 	if !pathSet && !rewriteSet {
 		return
 	}
@@ -42,7 +43,7 @@ func (v PortPublicPathValidator) ValidateObject(_ context.Context, req validator
 		value types.String
 	}{{"public_path", publicPath}, {"public_path_rewrite", publicPathRewrite}} {
 		name, value := field.name, field.value
-		if value.IsNull() || value.IsUnknown() || strings.HasPrefix(value.ValueString(), "/") {
+		if value.IsNull() || value.IsUnknown() || strings.HasPrefix(value.ValueString(), "/") || (name == "public_path_rewrite" && value.ValueString() == "") {
 			continue
 		}
 		resp.Diagnostics.AddAttributeError(

@@ -107,10 +107,20 @@ func TestAcc_ApplicationPortPublicPath(t *testing.T) {
 				Config: testAccApplicationDefaultConfigWithPorts(testName, []servicePort{publicPathPort(stringToPtr("/"), nil)}),
 				Check:  checkPortPublicPath(resourceName, "/", "/"),
 			},
+			// An empty rewrite removes it and keeps planning no diff.
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				Config: testAccApplicationDefaultConfigWithPorts(testName, []servicePort{publicPathPort(stringToPtr("/api"), stringToPtr(""))}),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "ports.0.public_path", "/api"),
+					resource.TestCheckResourceAttr(resourceName, "ports.0.public_path_rewrite", ""),
+				),
+			},
+			// Import reads the API, which holds no rewrite where the state holds the empty one.
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ports.0.public_path_rewrite"},
 			},
 		},
 	})

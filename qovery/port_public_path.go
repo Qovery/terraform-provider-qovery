@@ -72,19 +72,21 @@ func (m portPublicPathModifier) PlanModifyString(ctx context.Context, req planmo
 		return
 	}
 
-	// The port name q-core stores when the name is omitted (see PortNameDefault).
-	if name.IsNull() {
-		name = types.StringValue(fmt.Sprintf("p%d", internalPort.ValueInt64()))
-	}
-
-	var statePorts types.List
+	var configPorts, statePorts types.List
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, portPath.ParentPath(), &configPorts)...)
 	if !req.State.Raw.IsNull() {
 		resp.Diagnostics.Append(req.State.GetAttribute(ctx, portPath.ParentPath(), &statePorts)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
 	}
-	stored, found := storedPortValue(statePorts, name.ValueString(), internalPort.ValueInt64(), attributeName(req.Path))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	planned := portIdentityKey{
+		name:         effectivePortName(name, internalPort),
+		internalPort: internalPort.ValueInt64(),
+		protocol:     protocolOrDefault(protocol),
+	}
+	stored, found := storedPortValue(statePorts, configuredPortNames(configPorts), planned, attributeName(req.Path))
 	if found && !stored.IsNull() {
 		resp.PlanValue = stored
 		return
@@ -92,13 +94,52 @@ func (m portPublicPathModifier) PlanModifyString(ctx context.Context, req planmo
 	resp.PlanValue = m.defaultValue
 }
 
+// publicPathRewriteRequest returns the rewrite to send: none for null, unknown or an empty
+// rewrite, which clears it.
+func publicPathRewriteRequest(rewrite types.String) *string {
+	if rewrite.IsNull() || rewrite.IsUnknown() || rewrite.ValueString() == "" {
+		return nil
+	}
+	return rewrite.ValueStringPointer()
+}
+
+// publicPathRewriteFromAPI returns the rewrite the API holds, or the empty rewrite of the prior
+// value when the API holds none: an empty rewrite clears it, and the API stores no rewrite then.
+func publicPathRewriteFromAPI(api types.String, prior types.String) types.String {
+	if api.IsNull() && !prior.IsNull() && !prior.IsUnknown() && prior.ValueString() == "" {
+		return prior
+	}
+	return api
+}
+
+// portIdentityKey identifies a port across the configuration and the state.
+type portIdentityKey struct {
+	name         string
+	internalPort int64
+	protocol     string
+}
+
+// effectivePortName returns the configured name, or the one q-core stores when it is omitted
+// (see PortNameDefault).
+func effectivePortName(name types.String, internalPort types.Int64) string {
+	if name.IsNull() || name.IsUnknown() {
+		return fmt.Sprintf("p%d", internalPort.ValueInt64())
+	}
+	return name.ValueString()
+}
+
+// protocolOrDefault returns the protocol, or the schema default, HTTP, when it is null.
+func protocolOrDefault(protocol types.String) string {
+	if protocol.IsNull() || protocol.IsUnknown() {
+		return port.DefaultProtocol.String()
+	}
+	return protocol.ValueString()
+}
+
 // portProtocolHasPath tells whether q-core keeps a path on a public port of this protocol. A
 // null protocol is the schema default, HTTP.
 func portProtocolHasPath(protocol types.String) bool {
-	if protocol.IsNull() {
-		return true
-	}
-	switch port.Protocol(protocol.ValueString()) {
+	switch port.Protocol(protocolOrDefault(protocol)) {
 	case port.ProtocolHTTP, port.ProtocolGRPC:
 		return true
 	case port.ProtocolTCP, port.ProtocolUDP:
@@ -107,15 +148,35 @@ func portProtocolHasPath(protocol types.String) bool {
 	return false
 }
 
-// storedPortValue returns the attribute of the state port with this name, or failing that with
-// this internal port.
-func storedPortValue(statePorts types.List, name string, internalPort int64, attribute string) (types.String, bool) {
+// configuredPortNames returns the names, explicit or default, of the configured ports.
+func configuredPortNames(configPorts types.List) map[string]bool {
+	names := map[string]bool{}
+	if configPorts.IsNull() || configPorts.IsUnknown() {
+		return names
+	}
+	for _, element := range configPorts.Elements() {
+		object, ok := element.(types.Object)
+		if !ok || object.IsNull() || object.IsUnknown() {
+			continue
+		}
+		name, _ := object.Attributes()["name"].(types.String)
+		internalPort, _ := object.Attributes()["internal_port"].(types.Int64)
+		names[effectivePortName(name, internalPort)] = true
+	}
+	return names
+}
+
+// storedPortValue returns the attribute of the state port with the planned port's name. Failing
+// that, for a renamed port, it falls back to the one state port with the same internal port and
+// protocol whose name no configured port claims, so a path never moves to a port that sits
+// beside the one that holds it.
+func storedPortValue(statePorts types.List, configuredNames map[string]bool, planned portIdentityKey, attribute string) (types.String, bool) {
 	if statePorts.IsNull() || statePorts.IsUnknown() {
 		return types.StringNull(), false
 	}
 
-	var byInternalPort types.String
-	foundByInternalPort := false
+	var fallback types.String
+	fallbacks := 0
 	for _, element := range statePorts.Elements() {
 		object, ok := element.(types.Object)
 		if !ok || object.IsNull() || object.IsUnknown() {
@@ -126,14 +187,21 @@ func storedPortValue(statePorts types.List, name string, internalPort int64, att
 		if !ok || value.IsUnknown() {
 			continue
 		}
-		if stateName, ok := attributes["name"].(types.String); ok && stateName.ValueString() == name {
+		stateName, _ := attributes["name"].(types.String)
+		if stateName.ValueString() == planned.name {
 			return value, true
 		}
-		if statePort, ok := attributes["internal_port"].(types.Int64); ok && statePort.ValueInt64() == internalPort && !foundByInternalPort {
-			byInternalPort, foundByInternalPort = value, true
+		statePort, _ := attributes["internal_port"].(types.Int64)
+		stateProtocol, _ := attributes["protocol"].(types.String)
+		if statePort.ValueInt64() == planned.internalPort && protocolOrDefault(stateProtocol) == planned.protocol && !configuredNames[stateName.ValueString()] {
+			fallback = value
+			fallbacks++
 		}
 	}
-	return byInternalPort, foundByInternalPort
+	if fallbacks == 1 {
+		return fallback, true
+	}
+	return types.StringNull(), false
 }
 
 // attributeName returns the last step of p, the name of the attribute it points to.
