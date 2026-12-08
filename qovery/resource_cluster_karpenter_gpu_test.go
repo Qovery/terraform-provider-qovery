@@ -5,6 +5,8 @@ package qovery
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -13,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/defaults"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -57,13 +60,14 @@ func testGpuOverrideObject(mutate func(attrs map[string]attr.Value)) types.Objec
 			testKarpenterRequirement("InstanceSize", "xlarge"),
 			testKarpenterRequirement("Arch", "AMD64"),
 		),
-		"disk_size_in_gib":  types.Int64Value(50),
-		"disk_iops":         types.Int64Null(),
-		"disk_throughput":   types.Int64Null(),
-		"spot_enabled":      types.BoolValue(false),
-		"consolidation":     testNullConsolidation(),
-		"limits":            types.ObjectNull(karpenterGpuLimitsAttrTypes()),
-		"consolidate_after": types.StringNull(),
+		"disk_size_in_gib":         types.Int64Value(50),
+		"disk_iops":                types.Int64Null(),
+		"disk_throughput":          types.Int64Null(),
+		"spot_enabled":             types.BoolValue(false),
+		"capacity_reservation_ids": types.SetNull(types.StringType),
+		"consolidation":            testNullConsolidation(),
+		"limits":                   types.ObjectNull(karpenterGpuLimitsAttrTypes()),
+		"consolidate_after":        types.StringNull(),
 	}
 	if mutate != nil {
 		mutate(attrs)
@@ -82,6 +86,12 @@ func testGpuOverrideEveryField(attrs map[string]attr.Value) {
 	attrs["consolidate_after"] = types.StringValue("10m")
 }
 
+func testGpuOverrideWithCapacityReservationIDs(ids types.Set) types.Object {
+	return testGpuOverrideObject(func(attrs map[string]attr.Value) {
+		attrs["capacity_reservation_ids"] = ids
+	})
+}
+
 func testGpuKarpenterObject(gpuOverride attr.Value) types.Object {
 	return testKarpenterObject(map[string]attr.Value{"gpu_override": gpuOverride})
 }
@@ -97,6 +107,15 @@ func testApiGpu() *qovery.KarpenterGpuNodePoolOverride {
 		DiskSizeInGib: new(int32(50)),
 		SpotEnabled:   boolPtr(false),
 	}
+}
+
+// testApiGpuWithCapacityReservationIDs is testApiGpu with the given capacity reservations. nil and
+// []string{} differ: the request for a block without reservations carries [], since the API keeps
+// the saved ones when the field is absent.
+func testApiGpuWithCapacityReservationIDs(ids []string) *qovery.KarpenterGpuNodePoolOverride {
+	o := testApiGpu()
+	o.CapacityReservationIds = ids
+	return o
 }
 
 // --- TF -> API ---------------------------------------------------------------------------
@@ -122,7 +141,7 @@ func TestExtractGpuNodePoolOverrideFromTypesObject(t *testing.T) {
 		{
 			TestName:    "minimal_block",
 			GpuOverride: testGpuOverrideObject(nil),
-			Expect:      testApiGpu(),
+			Expect:      testApiGpuWithCapacityReservationIDs([]string{}),
 		},
 		{
 			// The schema defaults spot_enabled to false, so null or unknown only come from a plan
@@ -131,13 +150,13 @@ func TestExtractGpuNodePoolOverrideFromTypesObject(t *testing.T) {
 			GpuOverride: testGpuOverrideObject(func(attrs map[string]attr.Value) {
 				attrs["spot_enabled"] = types.BoolUnknown()
 			}),
-			Expect: testApiGpu(),
+			Expect: testApiGpuWithCapacityReservationIDs([]string{}),
 		},
 		{
 			TestName:    "every_field",
 			GpuOverride: testGpuOverrideObject(testGpuOverrideEveryField),
 			Expect: func() *qovery.KarpenterGpuNodePoolOverride {
-				o := testApiGpu()
+				o := testApiGpuWithCapacityReservationIDs([]string{})
 				o.DiskSizeInGib = new(int32(100))
 				o.DiskIops = new(int32(3000))
 				o.DiskThroughput = new(int32(125))
@@ -158,6 +177,57 @@ func TestExtractGpuNodePoolOverrideFromTypesObject(t *testing.T) {
 			override, err := extractGpuNodePoolOverrideFromTypesObject(testGpuKarpenterObject(tc.GpuOverride))
 			require.NoError(t, err)
 			assert.Equal(t, tc.Expect, override)
+		})
+	}
+}
+
+// TestKarpenterRequest_GpuCapacityReservationIDsJSON pins the wire format of
+// capacity_reservation_ids. On update, the API keeps the saved reservations when the field is
+// absent or null and clears them on [], so a configuration without reservations must send [], or
+// the reservations stay on the API and the plan never converges.
+func TestKarpenterRequest_GpuCapacityReservationIDsJSON(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		TestName string
+		IDs      types.Set
+		Expect   []any
+	}{
+		{
+			TestName: "unset_is_sent_as_empty_list",
+			IDs:      types.SetNull(types.StringType),
+			Expect:   []any{},
+		},
+		{
+			TestName: "empty_set_is_sent_as_empty_list",
+			IDs:      stringSetValue(),
+			Expect:   []any{},
+		},
+		{
+			TestName: "ids_are_sent",
+			IDs:      stringSetValue("cr-0123456789abcdef0", "cr-0fedcba9876543210"),
+			Expect:   []any{"cr-0123456789abcdef0", "cr-0fedcba9876543210"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			body, err := json.Marshal(karpenterRequest(t, testGpuKarpenterObject(testGpuOverrideWithCapacityReservationIDs(tc.IDs))))
+			require.NoError(t, err)
+
+			var request struct {
+				QoveryNodePools struct {
+					GpuOverride map[string]any `json:"gpu_override"`
+				} `json:"qovery_node_pools"`
+			}
+			require.NoError(t, json.Unmarshal(body, &request))
+
+			ids, sent := request.QoveryNodePools.GpuOverride["capacity_reservation_ids"]
+			require.True(t, sent, "capacity_reservation_ids must be in the request: %s", body)
+			require.NotNil(t, ids, "capacity_reservation_ids must not be null: %s", body)
+			assert.ElementsMatch(t, tc.Expect, ids)
 		})
 	}
 }
@@ -250,6 +320,27 @@ func TestCluster_hasFeaturesDiff_GpuNodePool(t *testing.T) {
 	assert.True(t, newCluster(noGpu).hasFeaturesDiff(&gpuState), "removing the GPU node pool must force a redeploy")
 }
 
+// TestCluster_hasFeaturesDiff_GpuCapacityReservationIDs pins that switching capacity_reservation_ids
+// between null and [] does not force a redeploy: both send the same request.
+func TestCluster_hasFeaturesDiff_GpuCapacityReservationIDs(t *testing.T) {
+	t.Parallel()
+
+	newCluster := func(ids types.Set) Cluster {
+		return Cluster{
+			CloudProvider:  types.StringValue("AWS"),
+			KubernetesMode: types.StringValue("MANAGED"),
+			Features:       testFeaturesObject(testGpuKarpenterObject(testGpuOverrideWithCapacityReservationIDs(ids))),
+		}
+	}
+	unset := types.SetNull(types.StringType)
+	empty := stringSetValue()
+
+	unsetState, emptyState := newCluster(unset), newCluster(empty)
+
+	assert.False(t, newCluster(empty).hasFeaturesDiff(&unsetState), "null to [] must not force a redeploy")
+	assert.False(t, newCluster(unset).hasFeaturesDiff(&emptyState), "[] to null must not force a redeploy")
+}
+
 // TestCluster_toUpsertClusterRequest_StateGpuPoolTheProviderWouldNotSend is the regression test for a
 // GPU node pool created through the API with requirements the provider refuses to send: q-core
 // accepts any GPU requirements, the provider asks for all three keys. The refresh stores the pool
@@ -340,11 +431,12 @@ func TestKarpenterFeatureAttrValue_GpuPoolFollowsTheAPI(t *testing.T) {
 			ExpectBlock: testGpuOverrideObject(nil),
 		},
 		{
+			// A data source has no plan to match, so it reports no reservation as [].
 			TestName:    "data_source_reports_the_pool",
 			ApiGpu:      testApiGpu(),
 			Plan:        testNoPlan(),
 			Mode:        clusterReadModeDataSource,
-			ExpectBlock: testGpuOverrideObject(nil),
+			ExpectBlock: testGpuOverrideWithCapacityReservationIDs(stringSetValue()),
 		},
 		{
 			TestName:    "no_pool_anywhere",
@@ -371,6 +463,41 @@ func TestKarpenterFeatureAttrValue_GpuPoolFollowsTheAPI(t *testing.T) {
 	}
 }
 
+// TestKarpenterFeatureAttrValue_GpuCapacityReservationIDs pins that the refresh stores the
+// reservations the API returns, so ones added outside Terraform show in the plan.
+func TestKarpenterFeatureAttrValue_GpuCapacityReservationIDs(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		TestName string
+		Plan     types.Object
+	}{
+		{
+			// Added from the Console to a block the configuration declares without reservations.
+			TestName: "unset_and_added_outside_terraform",
+			Plan:     testGpuKarpenterObject(testGpuOverrideObject(nil)),
+		},
+		{
+			TestName: "import_with_reservations",
+			Plan:     testNoPlan(),
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			apiGpu := testApiGpuWithCapacityReservationIDs([]string{"cr-0123456789abcdef0"})
+			attrVals := karpenterFeatureAttrValue(testApiKarpenterParameters(false, qovery.KarpenterNodePool{GpuOverride: apiGpu}), tc.Plan, clusterReadModeResource)
+			require.NotNil(t, attrVals)
+
+			want := stringSetValue("cr-0123456789abcdef0")
+			got := stateOverride(t, attrVals, "gpu_override").Attributes()["capacity_reservation_ids"]
+			assert.True(t, want.Equal(got), "want %s, got %s", want, got)
+		})
+	}
+}
+
 // TestKarpenterGpuOverride_RoundTrip sends a gpu_override block, feeds the request back as the API
 // response and checks the refresh stores the block unchanged. A difference would fail the apply
 // with "Provider produced inconsistent result after apply", or leave a permanent diff.
@@ -378,8 +505,10 @@ func TestKarpenterGpuOverride_RoundTrip(t *testing.T) {
 	t.Parallel()
 
 	for name, gpuOverride := range map[string]types.Object{
-		"minimal_block": testGpuOverrideObject(nil),
-		"every_field":   testGpuOverrideObject(testGpuOverrideEveryField),
+		"minimal_block":                  testGpuOverrideObject(nil),
+		"every_field":                    testGpuOverrideObject(testGpuOverrideEveryField),
+		"capacity_reservation_ids":       testGpuOverrideWithCapacityReservationIDs(stringSetValue("cr-0123456789abcdef0", "cr-0fedcba9876543210")),
+		"empty_capacity_reservation_ids": testGpuOverrideWithCapacityReservationIDs(stringSetValue()),
 		"limits_disabled": testGpuOverrideObject(func(attrs map[string]attr.Value) {
 			attrs["limits"] = types.ObjectValueMust(karpenterGpuLimitsAttrTypes(), map[string]attr.Value{
 				"enabled":                 types.BoolValue(false),
@@ -564,6 +693,36 @@ func TestClusterSchema_KarpenterGpuOverride(t *testing.T) {
 
 	assert.True(t, gpuOverride.IsOptional())
 	assert.False(t, gpuOverride.IsComputed(), "a computed gpu_override would keep a removed block, and the GPU node pool with it")
+
+	capacityReservationIDs := gpuOverride.Attributes["capacity_reservation_ids"].(schema.SetAttribute)
+	assert.True(t, capacityReservationIDs.IsOptional())
+	assert.False(t, capacityReservationIDs.IsComputed(), "a computed capacity_reservation_ids would keep removed reservations in the plan")
+
+	// The plan-time checks mirror q-core: at most 30 IDs, each `cr-` followed by 17 lowercase
+	// hexadecimal characters.
+	thirtyIDs := make([]string, 30)
+	for i := range thirtyIDs {
+		thirtyIDs[i] = fmt.Sprintf("cr-%017d", i)
+	}
+	for name, tc := range map[string]struct {
+		IDs         types.Set
+		ExpectError bool
+	}{
+		"thirty_ids":           {IDs: stringSetValue(thirtyIDs...)},
+		"thirty_one_ids":       {IDs: stringSetValue(append(thirtyIDs, "cr-0123456789abcdef0")...), ExpectError: true},
+		"not_a_reservation_id": {IDs: stringSetValue("sg-0123456789abcdef0"), ExpectError: true},
+		"upper_case":           {IDs: stringSetValue("cr-0123456789ABCDEF0"), ExpectError: true},
+		"wrong_length":         {IDs: stringSetValue("cr-123"), ExpectError: true},
+		"non_hex_letter":       {IDs: stringSetValue("cr-0123456789abcdefg"), ExpectError: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var resp validator.SetResponse
+			for _, v := range capacityReservationIDs.Validators {
+				v.ValidateSet(ctx, validator.SetRequest{Path: path.Root("capacity_reservation_ids"), ConfigValue: tc.IDs}, &resp)
+			}
+			assert.Equal(t, tc.ExpectError, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+		})
+	}
 
 	maxGpu := gpuOverride.Attributes["limits"].(schema.SingleNestedAttribute).Attributes["max_gpu"].(schema.Int64Attribute)
 	require.NotNil(t, maxGpu.Default)

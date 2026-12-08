@@ -5,8 +5,10 @@ import (
 	_ "embed"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -789,6 +791,19 @@ func (r clusterResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 												Optional:            true,
 												Computed:            true,
 												Default:             booldefault.StaticBool(false),
+											},
+											"capacity_reservation_ids": schema.SetAttribute{
+												MarkdownDescription: karpenterGpuCapacityReservationIDsDescription + karpenterGpuCapacityReservationIDsNote,
+												Optional:            true,
+												Computed:            false,
+												ElementType:         types.StringType,
+												Validators: []validator.Set{
+													setvalidator.SizeAtMost(30),
+													setvalidator.ValueStringsAre(stringvalidator.RegexMatches(
+														regexp.MustCompile(`^cr-[0-9a-f]{17}$`),
+														"must be `cr-` followed by 17 lowercase hexadecimal characters, for example `cr-0123456789abcdef0`",
+													)),
+												},
 											},
 											"consolidation": schema.SingleNestedAttribute{
 												MarkdownDescription: gpu.Consolidation + karpenterConsolidationOmittedNote,

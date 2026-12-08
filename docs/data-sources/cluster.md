@@ -217,6 +217,7 @@ Optional:
 
 Read-Only:
 
+- `capacity_reservation_ids` (Set of String) IDs of the EC2 On-Demand Capacity Reservations the GPU nodes launch into, for example `["cr-0123456789abcdef0"]`.
 - `consolidate_after` (String) Time Karpenter waits before it consolidates an empty or underutilized node of the GPU node pool, for example `30s`, `10m` or `1h`.
 - `disk_iops` (Number) Provisioned IOPS of the gp3 root disk of the GPU nodes.
 - `disk_size_in_gib` (Number) Root disk size of the GPU nodes, in GiB.

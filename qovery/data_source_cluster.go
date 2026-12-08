@@ -557,6 +557,11 @@ func (r clusterDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 												MarkdownDescription: gpu.SpotEnabled,
 												Computed:            true,
 											},
+											"capacity_reservation_ids": schema.SetAttribute{
+												MarkdownDescription: karpenterGpuCapacityReservationIDsDescription,
+												Computed:            true,
+												ElementType:         types.StringType,
+											},
 											"consolidation": schema.SingleNestedAttribute{
 												MarkdownDescription: gpu.Consolidation,
 												Optional:            true,

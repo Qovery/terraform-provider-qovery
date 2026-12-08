@@ -356,6 +356,7 @@ Required:
 
 Optional:
 
+- `capacity_reservation_ids` (Set of String) IDs of the EC2 On-Demand Capacity Reservations the GPU nodes launch into, for example `["cr-0123456789abcdef0"]`. AWS EKS clusters only, and `spot_enabled` must be false. At most 30 IDs, each `cr-` followed by 17 lowercase hexadecimal characters. Changes apply at the next cluster update: adding IDs moves no running node, and removing or changing them replaces the GPU nodes running in a reservation no longer listed, starting the new node first. A reservation that matches no launch (other zone or instance type, expired) is skipped, and the nodes fall back to on-demand capacity.
 - `consolidate_after` (String) Time Karpenter waits before it consolidates an empty or underutilized node of the GPU node pool, for example `30s`, `10m` or `1h`. At most `24h`, written in the largest whole unit: `1h`, not `60m`.
 - `consolidation` (Attributes) Window when Karpenter replaces underutilized nodes of the GPU node pool with cheaper ones. Without it, Karpenter does not replace underutilized nodes. (see [below for nested schema](#nestedatt--features--karpenter--qovery_node_pools--gpu_override--consolidation))
 - `disk_iops` (Number) Provisioned IOPS of the gp3 root disk of the GPU nodes.
