@@ -57,17 +57,17 @@ func TestAcc_ApplicationPortPublicPath(t *testing.T) {
 					InternalPort: 5432, ExternalPort: int64ToPtr(5432), PubliclyAccessible: true, Protocol: stringToPtr("TCP"), PublicPath: stringToPtr("/api"),
 				}}),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`publicly accessible HTTP or GRPC port`),
+				ExpectError: regexp.MustCompile(`publicly\s+accessible\s+HTTP\s+or\s+GRPC\s+port`),
 			},
 			{
 				Config:      testAccApplicationDefaultConfigWithPorts(testName, []servicePort{publicPathPort(stringToPtr("api"), nil)}),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`public_path must start with "/"`),
+				ExpectError: regexp.MustCompile(`public_path\s+must\s+start\s+with\s+"/"`),
 			},
 			{
 				Config:      testAccApplicationDefaultConfigWithPorts(testName, []servicePort{publicPathPort(nil, stringToPtr("/"))}),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`public_path_rewrite requires public_path`),
+				ExpectError: regexp.MustCompile(`public_path_rewrite\s+requires\s+public_path`),
 			},
 			// Create with a path and a rewrite.
 			{
@@ -139,7 +139,7 @@ func TestAcc_ContainerPortPublicPath(t *testing.T) {
 			{
 				Config:      testAccContainerDefaultConfigWithPorts(testName, []servicePort{publicPathPort(nil, stringToPtr("/"))}),
 				PlanOnly:    true,
-				ExpectError: regexp.MustCompile(`public_path_rewrite requires public_path`),
+				ExpectError: regexp.MustCompile(`public_path_rewrite\s+requires\s+public_path`),
 			},
 			// An existing config with no path fields plans "/" and has no diff.
 			{
