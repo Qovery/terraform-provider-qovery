@@ -46,6 +46,8 @@ type servicePort struct {
 	ExternalPort       *int64
 	Protocol           *string
 	IsDefault          *bool
+	PublicPath         *string
+	PublicPathRewrite  *string
 }
 
 func (p servicePort) String() string {
@@ -66,6 +68,12 @@ func (p servicePort) String() string {
 	}
 	if p.Protocol != nil {
 		str += fmt.Sprintf("  protocol = \"%s\"\n", *p.Protocol)
+	}
+	if p.PublicPath != nil {
+		str += fmt.Sprintf("  public_path = \"%s\"\n", *p.PublicPath)
+	}
+	if p.PublicPathRewrite != nil {
+		str += fmt.Sprintf("  public_path_rewrite = \"%s\"\n", *p.PublicPathRewrite)
 	}
 	str += "}"
 	return str

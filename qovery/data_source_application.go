@@ -231,6 +231,14 @@ func (r applicationDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 							MarkdownDescription: dataSourcePortIsDefaultDescription("application"),
 							Computed:            true,
 						},
+						"public_path": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPath,
+							Computed:            true,
+						},
+						"public_path_rewrite": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPathRewrite,
+							Computed:            true,
+						},
 					},
 				},
 			},

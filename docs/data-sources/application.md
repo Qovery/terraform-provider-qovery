@@ -513,6 +513,8 @@ Read-Only:
 - `id` (String) ID of the port.
 - `internal_port` (Number) Port the application listens on.
 - `is_default` (Boolean) Whether the root domain of the application routes to this port.
+- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Null on a port that is not a publicly accessible `HTTP` or `GRPC` port.
+- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`.
 - `publicly_accessible` (Boolean) Whether the port is exposed to the internet.
 
 

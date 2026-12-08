@@ -18,6 +18,8 @@ var portAttrTypes = map[string]attr.Type{
 	"external_port":       types.Int64Type,
 	"publicly_accessible": types.BoolType,
 	"is_default":          types.BoolType,
+	"public_path":         types.StringType,
+	"public_path_rewrite": types.StringType,
 }
 
 type PortList []Port
@@ -50,6 +52,8 @@ type Port struct {
 	ExternalPort       types.Int64  `tfsdk:"external_port"`
 	PubliclyAccessible types.Bool   `tfsdk:"publicly_accessible"`
 	IsDefault          types.Bool   `tfsdk:"is_default"`
+	PublicPath         types.String `tfsdk:"public_path"`
+	PublicPathRewrite  types.String `tfsdk:"public_path_rewrite"`
 }
 
 func (p Port) toTerraformObject() types.Object {
@@ -61,6 +65,8 @@ func (p Port) toTerraformObject() types.Object {
 		"external_port":       p.ExternalPort,
 		"publicly_accessible": p.PubliclyAccessible,
 		"is_default":          p.IsDefault,
+		"public_path":         p.PublicPath,
+		"public_path_rewrite": p.PublicPathRewrite,
 	}
 	terraformObjectValue, diagnostics := types.ObjectValue(portAttrTypes, attributes)
 	if diagnostics.HasError() {
@@ -78,6 +84,8 @@ func (p Port) toUpsertRequest() port.UpsertRequest {
 		ExternalPort:       ToInt32Pointer(p.ExternalPort),
 		PubliclyAccessible: ToBool(p.PubliclyAccessible),
 		IsDefault:          ToBool(p.IsDefault),
+		PublicPath:         ToStringPointer(p.PublicPath),
+		PublicPathRewrite:  publicPathRewriteRequest(p.PublicPathRewrite),
 	}
 }
 
@@ -175,7 +183,7 @@ func convertDomainPortsToPortList(ctx context.Context, initialState types.List, 
 	}
 
 	stateIDs, stateNames := extractPortStateIdentifiers(ctx, initialState)
-	return reorderPortsPreservingState(
+	list := reorderPortsPreservingState(
 		[]port.Port(ports),
 		func(p port.Port) portIdentity {
 			return portIdentity{p.ID.String(), ptrStringValue(p.Name), p.InternalPort}
@@ -183,6 +191,15 @@ func convertDomainPortsToPortList(ctx context.Context, initialState types.List, 
 		convertDomainPortToPort,
 		stateIDs, stateNames,
 	)
+	statePorts := toPortList(initialState)
+	prior := make([]priorPortRewrite, 0, len(statePorts))
+	for _, s := range statePorts {
+		prior = append(prior, priorPortRewrite{s.Id.ValueString(), s.Name.ValueString(), s.PublicPathRewrite})
+	}
+	for i := range list {
+		list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, priorRewriteOf(prior, list[i].Id.ValueString(), list[i].Name.ValueString()))
+	}
+	return list
 }
 
 // extractPortStateIdentifiers extracts IDs and names from a Terraform state port list.
@@ -218,6 +235,8 @@ func convertDomainPortToPort(s port.Port) Port {
 		ExternalPort:       FromInt32Pointer(s.ExternalPort),
 		PubliclyAccessible: FromBool(s.PubliclyAccessible),
 		IsDefault:          FromBool(s.IsDefault),
+		PublicPath:         FromStringPointer(s.PublicPath),
+		PublicPathRewrite:  FromStringPointer(s.PublicPathRewrite),
 	}
 }
 
@@ -230,6 +249,8 @@ func toPort(v types.Object) Port {
 		ExternalPort:       v.Attributes()["external_port"].(types.Int64),
 		PubliclyAccessible: v.Attributes()["publicly_accessible"].(types.Bool),
 		IsDefault:          v.Attributes()["is_default"].(types.Bool),
+		PublicPath:         v.Attributes()["public_path"].(types.String),
+		PublicPathRewrite:  v.Attributes()["public_path_rewrite"].(types.String),
 	}
 }
 

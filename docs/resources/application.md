@@ -648,6 +648,8 @@ Optional:
 - `protocol` (String) Protocol of the port.
 	- Can be: `GRPC`, `HTTP`, `TCP`, `UDP`.
 	- Default: `HTTP`.
+- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Null on a port that is not a publicly accessible `HTTP` or `GRPC` port. Must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router. When omitted, the port keeps its current value, which can be set outside Terraform (`/` on a new public `HTTP` or `GRPC` port). Set `/` to reset it.
+- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`, or be empty to remove the rewrite. All ports of a service that set a rewrite must set the same one. When omitted, the port keeps its current value, which can be set outside Terraform.
 
 Read-Only:
 

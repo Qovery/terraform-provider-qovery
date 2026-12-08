@@ -300,6 +300,7 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				NestedObject: schema.NestedAttributeObject{
 					Validators: []validator.Object{
 						validators.PortExternalPortValidator{},
+						validators.PortPublicPathValidator{},
 					},
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
@@ -350,6 +351,24 @@ func (r applicationResource) Schema(_ context.Context, _ resource.SchemaRequest,
 							// forces one default port (see smartAllowApiOverrideModifier).
 							PlanModifiers: []planmodifier.Bool{
 								SmartAllowApiOverride(),
+							},
+						},
+						"public_path": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPath + portPublicPathDefaultNote,
+							Optional:            true,
+							Computed:            true,
+							// Documented exception to the config-is-source-of-truth rule (see portPublicPathModifier).
+							PlanModifiers: []planmodifier.String{
+								PortPublicPathFromState(),
+							},
+						},
+						"public_path_rewrite": schema.StringAttribute{
+							MarkdownDescription: ports.PublicPathRewrite + portPublicPathRewriteDefaultNote,
+							Optional:            true,
+							Computed:            true,
+							// Documented exception to the config-is-source-of-truth rule (see portPublicPathModifier).
+							PlanModifiers: []planmodifier.String{
+								PortPublicPathRewriteFromState(),
 							},
 						},
 					},
@@ -813,10 +832,11 @@ func upgradeApplicationState(from0x bool) func(context.Context, resource.Upgrade
 
 // ModifyPlan enforces KEDA autoscaling constraints at plan time so the backend
 // never rejects them mid-apply (which would leave the service partially mutated),
-// warns about advanced_settings_json keys that are unknown for this service type,
+// rejects ports with different path rewrites, warns about advanced_settings_json keys that are unknown for this service type,
 // and lets build_settings own the build.* advanced settings when it is set.
 func (r applicationResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	validateAutoscalingPlan(ctx, req.Plan, &resp.Diagnostics)
+	validatePortsPathRewritePlan(ctx, req.Plan, &resp.Diagnostics)
 	warnUnknownAdvancedSettings(ctx, r.advancedSettingsService, domain.APPLICATION, req.Config, &resp.Diagnostics)
 	modifyBuildSettingsPlan(ctx, req, resp)
 }

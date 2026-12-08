@@ -261,6 +261,8 @@ type portDescription struct {
 	PubliclyAccessible string
 	Protocol           string
 	IsDefault          string
+	PublicPath         string
+	PublicPathRewrite  string
 }
 
 func portDescriptions(kind string) portDescription {
@@ -273,9 +275,24 @@ func portDescriptions(kind string) portDescription {
 		PubliclyAccessible: "Whether the port is exposed to the internet.",
 		Protocol:           "Protocol of the port.",
 		// Documented exception to the config-is-source-of-truth rule.
-		IsDefault: fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
+		IsDefault:         fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
+		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Null on a port that is not a publicly accessible `HTTP` or `GRPC` port.",
+		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`.",
 	}
 }
+
+// portPublicPathOmittedNote documents the PortPublicPathFromState plan modifiers, an exception to
+// the config-is-source-of-truth rule.
+const portPublicPathOmittedNote = " When omitted, the port keeps its current value, which can be set outside Terraform"
+
+// portPublicPathDefaultNote holds the resource input rules for public_path, which the data
+// sources only report.
+const portPublicPathDefaultNote = " Must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router." +
+	portPublicPathOmittedNote + " (`/` on a new public `HTTP` or `GRPC` port). Set `/` to reset it."
+
+// portPublicPathRewriteDefaultNote holds the resource input rules for public_path_rewrite.
+const portPublicPathRewriteDefaultNote = " Needs `public_path`; must start with `/`, or be empty to remove the rewrite. All ports of a service that set a rewrite must set the same one." +
+	portPublicPathOmittedNote + "."
 
 // dataSourcePortIsDefaultDescription describes ports.is_default on a data source.
 func dataSourcePortIsDefaultDescription(kind string) string {

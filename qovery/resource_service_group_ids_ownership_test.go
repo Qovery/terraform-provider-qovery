@@ -391,6 +391,12 @@ func testAccWriteApplicationGroups(applicationID string, groups testAccServiceGr
 	if err != nil {
 		return err
 	}
+	return testAccEditApplication(applicationID, testAccApplicationEditRequest(app, groups))
+}
+
+// testAccApplicationEditRequest returns an edit request holding the application's current
+// settings and the given groups, so a test changes only what it sets on the request.
+func testAccApplicationEditRequest(app *qovery.Application, groups testAccServiceGroups) qovery.ApplicationEditRequest {
 	request := qovery.ApplicationEditRequest{
 		Name:                   &app.Name,
 		Description:            app.Description,
@@ -423,6 +429,11 @@ func testAccWriteApplicationGroups(applicationID string, groups testAccServiceGr
 			Provider:   repo.Provider,
 		}
 	}
+	return request
+}
+
+// testAccEditApplication sends the edit request through the API, bypassing Terraform.
+func testAccEditApplication(applicationID string, request qovery.ApplicationEditRequest) error {
 	_, res, err := qoveryAPIClient.ApplicationMainCallsAPI.EditApplication(context.TODO(), applicationID).ApplicationEditRequest(request).Execute()
 	if err != nil || (res != nil && res.StatusCode >= 400) {
 		return fmt.Errorf("failed to edit application %s out of band: %v", applicationID, err)

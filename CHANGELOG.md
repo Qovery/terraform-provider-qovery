@@ -23,6 +23,19 @@ explained in the matching upgrade guide.
   `capacity_reservation_ids` clears reservations set outside Terraform on the next apply, and the
   plan shows their removal: if you set them from the Qovery Console or API, declare them before
   upgrading. (QOV-2702)
+- `ports` of `qovery_application` and `qovery_container` take `public_path` and
+  `public_path_rewrite`, and their data sources report them, so services can share a custom
+  domain by serving different paths on `HTTP` ports. An omitted value keeps the one stored on
+  an existing port, and a new public `HTTP` or `GRPC` port gets the path `/`; set
+  `public_path = "/"` to reset the path and `public_path_rewrite = ""` to remove the rewrite.
+  Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
+  leading `/`, a rewrite without a path, and different rewrites on one service. Paths on
+  `qovery_helm` ports are not supported yet. (QOV-2571)
+
+### Fixed
+
+- Applying `qovery_application` or `qovery_container` no longer resets to `/` a port path set
+  in the Qovery Console or the API. (QOV-2571)
 
 ## [1.13.1] - 2026-12-07
 

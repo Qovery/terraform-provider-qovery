@@ -510,6 +510,8 @@ type ApplicationPort struct {
 	PubliclyAccessible types.Bool   `tfsdk:"publicly_accessible"`
 	Protocol           types.String `tfsdk:"protocol"`
 	IsDefault          types.Bool   `tfsdk:"is_default"`
+	PublicPath         types.String `tfsdk:"public_path"`
+	PublicPathRewrite  types.String `tfsdk:"public_path_rewrite"`
 }
 
 func (port ApplicationPort) toCreateRequest() (*qovery.ServicePortRequestPortsInner, error) {
@@ -525,6 +527,8 @@ func (port ApplicationPort) toCreateRequest() (*qovery.ServicePortRequestPortsIn
 		Protocol:           protocol,
 		PubliclyAccessible: ToBool(port.PubliclyAccessible),
 		IsDefault:          ToBoolPointer(port.IsDefault),
+		PublicPath:         ToStringPointer(port.PublicPath),
+		PublicPathRewrite:  publicPathRewriteRequest(port.PublicPathRewrite),
 	}, nil
 }
 
@@ -542,6 +546,10 @@ func (port ApplicationPort) toUpdateRequest() (*qovery.ServicePort, error) {
 		Protocol:           *protocol,
 		PubliclyAccessible: ToBool(port.PubliclyAccessible),
 		IsDefault:          ToBoolPointer(port.IsDefault),
+		// q-core rebuilds each port from the request and resets an omitted path to "/", so the
+		// plan carries the stored value (see PortPublicPathFromState).
+		PublicPath:        ToStringPointer(port.PublicPath),
+		PublicPathRewrite: publicPathRewriteRequest(port.PublicPathRewrite),
 	}, nil
 }
 
@@ -554,6 +562,8 @@ func servicePortToApplicationPort(p qovery.ServicePort) ApplicationPort {
 		Protocol:           fromClientEnum(p.Protocol),
 		PubliclyAccessible: FromBool(p.PubliclyAccessible),
 		IsDefault:          FromBoolPointer(p.IsDefault),
+		PublicPath:         FromStringPointer(p.PublicPath),
+		PublicPathRewrite:  FromStringPointer(p.PublicPathRewrite),
 	}
 }
 
@@ -569,7 +579,7 @@ func convertResponseToApplicationPorts(initialState []ApplicationPort, ports []q
 		stateNames[i] = s.Name.ValueString()
 	}
 
-	return reorderPortsPreservingState(
+	list := reorderPortsPreservingState(
 		ports,
 		func(p qovery.ServicePort) portIdentity {
 			return portIdentity{p.Id, ptrStringValue(p.Name), p.InternalPort}
@@ -577,4 +587,12 @@ func convertResponseToApplicationPorts(initialState []ApplicationPort, ports []q
 		servicePortToApplicationPort,
 		stateIDs, stateNames,
 	)
+	prior := make([]priorPortRewrite, 0, len(initialState))
+	for _, s := range initialState {
+		prior = append(prior, priorPortRewrite{s.Id.ValueString(), s.Name.ValueString(), s.PublicPathRewrite})
+	}
+	for i := range list {
+		list[i].PublicPathRewrite = publicPathRewriteFromAPI(list[i].PublicPathRewrite, priorRewriteOf(prior, list[i].Id.ValueString(), list[i].Name.ValueString()))
+	}
+	return list
 }
