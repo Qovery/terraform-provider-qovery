@@ -86,7 +86,13 @@ func (m portPublicPathModifier) PlanModifyString(ctx context.Context, req planmo
 		internalPort: internalPort.ValueInt64(),
 		protocol:     protocolOrDefault(protocol),
 	}
-	stored, found := storedPortValue(statePorts, configuredPortNames(configPorts), planned, attributeName(req.Path))
+	configuredNames, namesKnown := configuredPortNames(configPorts)
+	stored, found, fellBack := storedPortValue(statePorts, configuredNames, planned, attributeName(req.Path))
+	if fellBack && !namesKnown {
+		// A configured name known only at apply could claim the prior port: decide then.
+		resp.PlanValue = types.StringUnknown()
+		return
+	}
 	if found && !stored.IsNull() {
 		resp.PlanValue = stored
 		return
@@ -148,12 +154,17 @@ func portProtocolHasPath(protocol types.String) bool {
 	return false
 }
 
-// configuredPortNames returns the names, explicit or default, of the configured ports.
-func configuredPortNames(configPorts types.List) map[string]bool {
+// configuredPortNames returns the names, explicit or default, of the configured ports, and
+// whether all of them are known.
+func configuredPortNames(configPorts types.List) (map[string]bool, bool) {
 	names := map[string]bool{}
-	if configPorts.IsNull() || configPorts.IsUnknown() {
-		return names
+	if configPorts.IsNull() {
+		return names, true
 	}
+	if configPorts.IsUnknown() {
+		return names, false
+	}
+	known := true
 	for _, element := range configPorts.Elements() {
 		object, ok := element.(types.Object)
 		if !ok || object.IsNull() || object.IsUnknown() {
@@ -161,18 +172,22 @@ func configuredPortNames(configPorts types.List) map[string]bool {
 		}
 		name, _ := object.Attributes()["name"].(types.String)
 		internalPort, _ := object.Attributes()["internal_port"].(types.Int64)
+		if name.IsUnknown() || (name.IsNull() && internalPort.IsUnknown()) {
+			known = false
+			continue
+		}
 		names[effectivePortName(name, internalPort)] = true
 	}
-	return names
+	return names, known
 }
 
 // storedPortValue returns the attribute of the state port with the planned port's name. Failing
 // that, for a renamed port, it falls back to the one state port with the same internal port and
 // protocol whose name no configured port claims, so a path never moves to a port that sits
-// beside the one that holds it.
-func storedPortValue(statePorts types.List, configuredNames map[string]bool, planned portIdentityKey, attribute string) (types.String, bool) {
+// beside the one that holds it. fellBack tells whether a fallback candidate was considered.
+func storedPortValue(statePorts types.List, configuredNames map[string]bool, planned portIdentityKey, attribute string) (value types.String, found bool, fellBack bool) {
 	if statePorts.IsNull() || statePorts.IsUnknown() {
-		return types.StringNull(), false
+		return types.StringNull(), false, false
 	}
 
 	var fallback types.String
@@ -189,7 +204,7 @@ func storedPortValue(statePorts types.List, configuredNames map[string]bool, pla
 		}
 		stateName, _ := attributes["name"].(types.String)
 		if stateName.ValueString() == planned.name {
-			return value, true
+			return value, true, false
 		}
 		statePort, _ := attributes["internal_port"].(types.Int64)
 		stateProtocol, _ := attributes["protocol"].(types.String)
@@ -199,9 +214,9 @@ func storedPortValue(statePorts types.List, configuredNames map[string]bool, pla
 		}
 	}
 	if fallbacks == 1 {
-		return fallback, true
+		return fallback, true, true
 	}
-	return types.StringNull(), false
+	return types.StringNull(), false, fallbacks > 0
 }
 
 // attributeName returns the last step of p, the name of the attribute it points to.

@@ -82,3 +82,42 @@ func TestPortPublicPathValidator(t *testing.T) {
 		})
 	}
 }
+
+func TestPortsSamePathRewriteValidator(t *testing.T) {
+	t.Parallel()
+
+	s := types.StringValue
+	null := types.StringNull()
+	public := types.BoolValue(true)
+	list := func(rewrites ...types.String) types.List {
+		elements := make([]attr.Value, 0, len(rewrites))
+		for _, r := range rewrites {
+			elements = append(elements, publicPathPort(public, s("HTTP"), s("/x"), r))
+		}
+		return types.ListValueMust(types.ObjectType{AttrTypes: publicPathPortAttrTypes}, elements)
+	}
+
+	testCases := []struct {
+		TestName    string
+		ConfigValue types.List
+		ExpectError bool
+	}{
+		{TestName: "same_rewrite", ConfigValue: list(s("/"), s("/"))},
+		{TestName: "one_rewrite", ConfigValue: list(s("/"), null, s(""))},
+		{TestName: "different_rewrites", ConfigValue: list(s("/"), null, s("/v1")), ExpectError: true},
+		{TestName: "null_list", ConfigValue: types.ListNull(types.ObjectType{AttrTypes: publicPathPortAttrTypes})},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			resp := &validator.ListResponse{}
+			PortsSamePathRewriteValidator{}.ValidateList(context.Background(), validator.ListRequest{
+				Path:        path.Root("ports"),
+				ConfigValue: tc.ConfigValue,
+			}, resp)
+			assert.Equal(t, tc.ExpectError, resp.Diagnostics.HasError())
+		})
+	}
+}

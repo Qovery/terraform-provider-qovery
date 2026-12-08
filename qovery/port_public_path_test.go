@@ -249,6 +249,17 @@ func TestPortPublicPathFromState(t *testing.T) {
 			ExpectRewrite: null,
 		},
 		{
+			// "api" moves to 8081 under a name known only at apply: the new port on 8080 waits.
+			TestName: "unknown_configured_name_defers_the_fallback",
+			Config: []testPublicPathPort{
+				{name: s("renamed"), internalPort: 8080, protocol: http, publicPath: null, rewrite: null},
+				{name: unknown, internalPort: 8081, protocol: http, publicPath: null, rewrite: null},
+			},
+			State:         testPublicPathPorts(testPublicPathPort{name: s("api"), internalPort: 8080, protocol: http, publicPath: s("/api"), rewrite: null}),
+			ExpectPath:    unknown,
+			ExpectRewrite: unknown,
+		},
+		{
 			TestName:      "cleared_rewrite_is_kept",
 			Config:        []testPublicPathPort{{name: s("api"), internalPort: 8080, protocol: http, publicPath: null, rewrite: null}},
 			State:         testPublicPathPorts(testPublicPathPort{name: s("api"), internalPort: 8080, protocol: http, publicPath: s("/api"), rewrite: s("")}),

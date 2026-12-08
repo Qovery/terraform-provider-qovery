@@ -81,3 +81,47 @@ func (v PortPublicPathValidator) ValidateObject(_ context.Context, req validator
 		"public_path and public_path_rewrite can only be set on a publicly accessible HTTP or GRPC port.",
 	)
 }
+
+// PortsSamePathRewriteValidator rejects ports of one service with different non-empty
+// public_path_rewrite values: q-core allows a single rewrite per service (PortDomain).
+type PortsSamePathRewriteValidator struct{}
+
+// Description returns a plain text description of the validator's behavior.
+func (v PortsSamePathRewriteValidator) Description(_ context.Context) string {
+	return "all ports that set public_path_rewrite must set the same value"
+}
+
+// MarkdownDescription returns a markdown formatted description of the validator's behavior.
+func (v PortsSamePathRewriteValidator) MarkdownDescription(_ context.Context) string {
+	return "all ports that set `public_path_rewrite` must set the same value"
+}
+
+// ValidateList checks the configured rewrites of all ports.
+func (v PortsSamePathRewriteValidator) ValidateList(_ context.Context, req validator.ListRequest, resp *validator.ListResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	first := ""
+	for i, element := range req.ConfigValue.Elements() {
+		object, ok := element.(types.Object)
+		if !ok || object.IsNull() || object.IsUnknown() {
+			continue
+		}
+		rewrite, _ := object.Attributes()["public_path_rewrite"].(types.String)
+		if rewrite.IsNull() || rewrite.IsUnknown() || rewrite.ValueString() == "" {
+			continue
+		}
+		if first == "" {
+			first = rewrite.ValueString()
+			continue
+		}
+		if rewrite.ValueString() != first {
+			resp.Diagnostics.AddAttributeError(
+				req.Path.AtListIndex(i).AtName("public_path_rewrite"),
+				"Invalid Port Configuration",
+				"All ports of a service must use the same public_path_rewrite: Qovery supports one rewrite per service. Found \""+first+"\" and \""+rewrite.ValueString()+"\".",
+			)
+			return
+		}
+	}
+}

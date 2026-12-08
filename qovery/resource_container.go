@@ -222,6 +222,9 @@ func (r containerResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"ports": schema.ListNestedAttribute{
 				MarkdownDescription: ports.List,
 				Optional:            true,
+				Validators: []validator.List{
+					validators.PortsSamePathRewriteValidator{},
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Validators: []validator.Object{
 						validators.PortExternalPortValidator{},

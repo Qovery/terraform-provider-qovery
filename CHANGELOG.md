@@ -28,8 +28,8 @@ explained in the matching upgrade guide.
   different paths on `HTTP` ports. An omitted value keeps the one stored on the port; set
   `public_path = "/"` to reset the path and `public_path_rewrite = ""` to remove the rewrite.
   Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
-  leading `/`, and a rewrite without a path. Paths on `qovery_helm` ports are not supported
-  yet. (QOV-2571)
+  leading `/`, a rewrite without a path, and different rewrites on one service. Paths on
+  `qovery_helm` ports are not supported yet. (QOV-2571)
 
 ### Fixed
 
