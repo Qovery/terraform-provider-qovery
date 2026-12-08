@@ -69,6 +69,7 @@ func TestPortPublicPathValidator(t *testing.T) {
 				ConfigValue: tc.ConfigValue,
 			}, resp)
 
+			assert.Len(t, resp.Diagnostics.Errors(), len(tc.ErrorPaths))
 			errorPaths := make([]string, 0, resp.Diagnostics.ErrorsCount())
 			for _, d := range resp.Diagnostics.Errors() {
 				if withPath, ok := d.(interface{ Path() path.Path }); ok {
@@ -117,6 +118,7 @@ func TestCheckSamePathRewrite(t *testing.T) {
 			var diags diag.Diagnostics
 			CheckSamePathRewrite(tc.Ports, path.Root("ports"), &diags)
 
+			assert.Len(t, diags.Errors(), len(tc.ErrorPaths))
 			errorPaths := make([]string, 0, diags.ErrorsCount())
 			for _, d := range diags.Errors() {
 				if withPath, ok := d.(interface{ Path() path.Path }); ok {
