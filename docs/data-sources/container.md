@@ -344,8 +344,8 @@ Read-Only:
 - `id` (String) ID of the port.
 - `internal_port` (Number) Port the container listens on.
 - `is_default` (Boolean) Whether the root domain of the container routes to this port.
-- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router.
-- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`, or be empty to remove the rewrite. All ports of a service that set a rewrite must set the same one.
+- `public_path` (String) Path prefix this port serves on its public domains, for example `/api`. Null on a port that is not a publicly accessible `HTTP` or `GRPC` port.
+- `public_path_rewrite` (String) Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`.
 - `publicly_accessible` (Boolean) Whether the port is exposed to the internet.
 
 

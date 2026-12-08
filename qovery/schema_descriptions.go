@@ -276,8 +276,8 @@ func portDescriptions(kind string) portDescription {
 		Protocol:           "Protocol of the port.",
 		// Documented exception to the config-is-source-of-truth rule.
 		IsDefault:         fmt.Sprintf("Whether the root domain of the %s routes to this port. Qovery marks one port as the default, so an omitted value keeps the one Qovery chose.", kind),
-		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Only for a publicly accessible `HTTP` or `GRPC` port; must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router.",
-		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`. Needs `public_path`; must start with `/`, or be empty to remove the rewrite. All ports of a service that set a rewrite must set the same one.",
+		PublicPath:        "Path prefix this port serves on its public domains, for example `/api`. Null on a port that is not a publicly accessible `HTTP` or `GRPC` port.",
+		PublicPathRewrite: "Path the request is rewritten to before it reaches the port, for example `/` to strip `public_path`.",
 	}
 }
 
@@ -285,11 +285,14 @@ func portDescriptions(kind string) portDescription {
 // the config-is-source-of-truth rule.
 const portPublicPathOmittedNote = " When omitted, the port keeps its current value, which can be set outside Terraform"
 
-// portPublicPathDefaultNote completes portPublicPathOmittedNote for public_path.
-const portPublicPathDefaultNote = portPublicPathOmittedNote + " (`/` on a new port). Set `/` to reset it."
+// portPublicPathDefaultNote holds the resource input rules for public_path, which the data
+// sources only report.
+const portPublicPathDefaultNote = " Must start with `/`. Services can share a custom domain by serving different paths on `HTTP` ports, in an environment that routes its services through one router." +
+	portPublicPathOmittedNote + " (`/` on a new public `HTTP` or `GRPC` port). Set `/` to reset it."
 
-// portPublicPathRewriteDefaultNote completes portPublicPathOmittedNote for public_path_rewrite.
-const portPublicPathRewriteDefaultNote = portPublicPathOmittedNote + "."
+// portPublicPathRewriteDefaultNote holds the resource input rules for public_path_rewrite.
+const portPublicPathRewriteDefaultNote = " Needs `public_path`; must start with `/`, or be empty to remove the rewrite. All ports of a service that set a rewrite must set the same one." +
+	portPublicPathOmittedNote + "."
 
 // dataSourcePortIsDefaultDescription describes ports.is_default on a data source.
 func dataSourcePortIsDefaultDescription(kind string) string {
