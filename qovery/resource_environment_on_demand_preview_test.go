@@ -5,7 +5,10 @@ package qovery
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -104,4 +107,81 @@ func TestEnvironmentOnDemandPreviewFromAPI(t *testing.T) {
 
 	state := convertDomainEnvironmentToEnvironment(ctx, prior, env)
 	assert.Equal(t, types.BoolValue(true), state.OnDemandPreview, "refresh records the API value, so a Console change shows in the plan")
+}
+
+// fakeEnvironmentService answers Create with the environment and error it holds.
+type fakeEnvironmentService struct {
+	environment.Service
+	created *environment.Environment
+	err     error
+}
+
+func (f fakeEnvironmentService) Create(_ context.Context, _ string, _ environment.CreateServiceRequest) (*environment.Environment, error) {
+	return f.created, f.err
+}
+
+// The environment exists in Qovery once the POST succeeded: a later failure must still save its id,
+// so Terraform taints it instead of orphaning it.
+func TestEnvironmentResource_CreateSavesIDWhenFollowUpFails(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	created, err := environment.NewEnvironment(environment.NewEnvironmentParams{
+		EnvironmentID: uuid.NewString(),
+		ProjectID:     uuid.NewString(),
+		ClusterID:     uuid.NewString(),
+		Name:          "staging",
+		Mode:          environment.ModeDevelopment.String(),
+	})
+	require.NoError(t, err)
+	ruleErr := errors.New("Invalid deployment rule config")
+
+	testCases := []struct {
+		TestName  string
+		Created   *environment.Environment
+		ExpectIDs bool
+	}{
+		{TestName: "created_environment_is_saved", Created: created, ExpectIDs: true},
+		{TestName: "nothing_created_leaves_the_state_null", Created: nil},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			r := environmentResource{environmentService: fakeEnvironmentService{created: tc.Created, err: ruleErr}}
+			s := schemaFor(t, r)
+			nullRaw := tftypes.NewValue(s.Type().TerraformType(ctx), nil)
+
+			config := tfsdk.Config{Schema: s, Raw: nullRaw}
+			plan := tfsdk.Plan{Schema: s, Raw: nullRaw}
+			for _, attr := range []struct {
+				Name  string
+				Value any
+			}{
+				{"project_id", created.ProjectID.String()},
+				{"cluster_id", created.ClusterID.String()},
+				{"name", created.Name},
+				{"mode", created.Mode.String()},
+				{"on_demand_preview", true},
+			} {
+				require.False(t, plan.SetAttribute(ctx, path.Root(attr.Name), attr.Value).HasError())
+			}
+			config.Raw = plan.Raw
+
+			resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: nullRaw}}
+			r.Create(ctx, resource.CreateRequest{Config: config, Plan: plan}, resp)
+
+			require.True(t, resp.Diagnostics.HasError())
+			assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), ruleErr.Error())
+
+			if !tc.ExpectIDs {
+				assert.True(t, resp.State.Raw.IsNull())
+				return
+			}
+			var id types.String
+			require.False(t, resp.State.GetAttribute(ctx, path.Root("id"), &id).HasError())
+			assert.Equal(t, created.ID.String(), id.ValueString())
+		})
+	}
 }

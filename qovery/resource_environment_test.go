@@ -425,8 +425,6 @@ func TestAcc_EnvironmentWithMode(t *testing.T) {
 	})
 }
 
-// Asserts that changing project_id on an existing qovery_environment triggers
-// a destroy-and-recreate (new resource ID) rather than an in-place update.
 func TestAcc_EnvironmentOnDemandPreview(t *testing.T) {
 	t.Parallel()
 	testName := "environment-on-demand-preview"
@@ -443,14 +441,14 @@ func TestAcc_EnvironmentOnDemandPreview(t *testing.T) {
 					resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "true"),
 				),
 			},
-			{
-				Config:           testAccEnvironmentDefaultConfigWithOnDemandPreview(testName, "false"),
-				ConfigPlanChecks: testAccEmptyPlanAfterApply,
-				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
-			},
 			// Removing the attribute keeps the current value.
 			{
 				Config:           testAccEnvironmentDefaultConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "true"),
+			},
+			{
+				Config:           testAccEnvironmentDefaultConfigWithOnDemandPreview(testName, "false"),
 				ConfigPlanChecks: testAccEmptyPlanAfterApply,
 				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
 			},
@@ -481,6 +479,8 @@ func TestAcc_EnvironmentOnDemandPreviewDefaultsToFalseOnCreate(t *testing.T) {
 	})
 }
 
+// Asserts that changing project_id on an existing qovery_environment triggers
+// a destroy-and-recreate (new resource ID) rather than an in-place update.
 func TestAcc_EnvironmentProjectIDChangeForcesReplacement(t *testing.T) {
 	t.Parallel()
 	testName := "environment-project-id-replace"
