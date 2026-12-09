@@ -173,10 +173,22 @@ func (cont Container) toUpsertServiceRequest(state *Container, secretValuesWo wr
 
 // toUpsertRepositoryRequest sends either the image or the Git repository source of the plan. state is
 // nil on create; a state with a Git repository source makes the image a source, to switch back to it.
+// A storage without a known id in the plan takes the id of the state storage at its mount point, so
+// q-core keeps that disk.
 func (cont Container) toUpsertRepositoryRequest(customDomainsDiff client.CustomDomainsDiff, state *Container) container.UpsertRepositoryRequest {
+	stateStorageIDsByMountPoint := make(map[string]types.String)
+	if state != nil {
+		for _, store := range state.StorageList() {
+			stateStorageIDsByMountPoint[ToString(store.MountPoint)] = store.ID
+		}
+	}
+
 	storageList := cont.StorageList()
 	storages := make([]storage.UpsertRequest, 0, len(storageList))
 	for _, store := range storageList {
+		if stateID, ok := stateStorageIDsByMountPoint[ToString(store.MountPoint)]; ok && (store.ID.IsNull() || store.ID.IsUnknown()) {
+			store.ID = stateID
+		}
 		storages = append(storages, store.toUpsertRequest())
 	}
 

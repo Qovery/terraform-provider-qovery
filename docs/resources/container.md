@@ -791,8 +791,8 @@ Optional:
 
 Required:
 
-- `mount_point` (String) Path where the storage is mounted.
-- `size` (Number) Size of the storage, in GB.
+- `mount_point` (String) Path where the storage is mounted. Changing it replaces the storage with a new, empty disk.
+- `size` (Number) Size of the storage, in GB. Once the service has been deployed, it can grow but never shrink.
 	- Must be: `>= 1`.
 - `type` (String) Type of the storage.
 	- Can be: `FAST_SSD`.
