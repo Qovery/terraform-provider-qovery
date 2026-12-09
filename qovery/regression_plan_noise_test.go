@@ -42,7 +42,8 @@ func preservesState(m planmodifier.Describer) bool {
 		clusterNodeSizingDefaultModifier,
 		containerAutoDeployDefaultModifier,
 		applicationAutoDeployDefaultModifier,
-		applicationBuildModeDefaultModifier:
+		applicationBuildModeDefaultModifier,
+		falseOnCreateBoolModifier:
 		return true
 	}
 	return m.Description(context.Background()) == useStateForUnknownDescription
