@@ -14,23 +14,10 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-09
+
 ### Added
 
-- `qovery_cluster` takes `features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids`,
-  a set of up to 30 EC2 On-Demand Capacity Reservation IDs the GPU nodes launch into, on AWS EKS
-  clusters with `spot_enabled = false`. Removing the attribute, or setting it to `[]`, clears the
-  reservations. The `qovery_cluster` data source reports it. A declared `gpu_override` without
-  `capacity_reservation_ids` clears reservations set outside Terraform on the next apply, and the
-  plan shows their removal: if you set them from the Qovery Console or API, declare them before
-  upgrading. (QOV-2702)
-- `ports` of `qovery_application` and `qovery_container` take `public_path` and
-  `public_path_rewrite`, and their data sources report them, so services can share a custom
-  domain by serving different paths on `HTTP` ports. An omitted value keeps the one stored on
-  an existing port, and a new public `HTTP` or `GRPC` port gets the path `/`; set
-  `public_path = "/"` to reset the path and `public_path_rewrite = ""` to remove the rewrite.
-  Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
-  leading `/`, a rewrite without a path, and different rewrites on one service. Paths on
-  `qovery_helm` ports are not supported yet. (QOV-2571)
 - `qovery_environment` takes `on_demand_preview`: when `true`, a pull request on a service with
   `auto_preview = true` gets a comment with the commands that start its preview, instead of a
   preview started right away. Removing the attribute keeps the current value. The
@@ -44,10 +31,35 @@ explained in the matching upgrade guide.
   `on_demand_preview = true` on those environments after upgrading, before any create or
   replace. (QOV-2790)
 
+## [1.15.0] - 2026-12-08
+
+### Added
+
+- `ports` of `qovery_application` and `qovery_container` take `public_path` and
+  `public_path_rewrite`, and their data sources report them, so services can share a custom
+  domain by serving different paths on `HTTP` ports. An omitted value keeps the one stored on
+  an existing port, and a new public `HTTP` or `GRPC` port gets the path `/`; set
+  `public_path = "/"` to reset the path and `public_path_rewrite = ""` to remove the rewrite.
+  Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
+  leading `/`, a rewrite without a path, and different rewrites on one service. Paths on
+  `qovery_helm` ports are not supported yet. (QOV-2571)
+
 ### Fixed
 
 - Applying `qovery_application` or `qovery_container` no longer resets to `/` a port path set
   in the Qovery Console or the API. (QOV-2571)
+
+## [1.14.0] - 2026-12-08
+
+### Added
+
+- `qovery_cluster` takes `features.karpenter.qovery_node_pools.gpu_override.capacity_reservation_ids`,
+  a set of up to 30 EC2 On-Demand Capacity Reservation IDs the GPU nodes launch into, on AWS EKS
+  clusters with `spot_enabled = false`. Removing the attribute, or setting it to `[]`, clears the
+  reservations. The `qovery_cluster` data source reports it. A declared `gpu_override` without
+  `capacity_reservation_ids` clears reservations set outside Terraform on the next apply, and the
+  plan shows their removal: if you set them from the Qovery Console or API, declare them before
+  upgrading. (QOV-2702)
 
 ## [1.13.1] - 2026-12-07
 
@@ -772,7 +784,10 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.1...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.15.0...v1.16.0
+[1.15.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.14.0...v1.15.0
+[1.14.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.11.0...v1.12.0
