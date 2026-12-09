@@ -4,6 +4,7 @@ package services_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"github.com/AlekSi/pointer"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/qovery/terraform-provider-qovery/internal/application/services"
 	servicemocks "github.com/qovery/terraform-provider-qovery/internal/application/services/mocks_test"
+	"github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/secret"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/variable"
@@ -125,17 +127,15 @@ func TestEnvironmentService_Update_OnDemandPreview(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
-		TestName    string
-		Requested   *bool
-		APIValue    bool
-		ExpectWrite bool
-		Expected    bool
+		TestName  string
+		Requested *bool
+		APIValue  bool
+		Expected  bool
 	}{
 		{TestName: "undeclared_never_writes_and_keeps_true", Requested: nil, APIValue: true, Expected: true},
 		{TestName: "undeclared_never_writes_and_keeps_false", Requested: nil, APIValue: false, Expected: false},
-		{TestName: "equal_value_does_not_write", Requested: pointer.ToBool(true), APIValue: true, Expected: true},
-		{TestName: "different_value_writes_true", Requested: pointer.ToBool(true), APIValue: false, ExpectWrite: true, Expected: true},
-		{TestName: "different_value_writes_false", Requested: pointer.ToBool(false), APIValue: true, ExpectWrite: true, Expected: false},
+		{TestName: "declared_true_is_written", Requested: pointer.ToBool(true), Expected: true},
+		{TestName: "declared_false_is_written", Requested: pointer.ToBool(false), Expected: false},
 	}
 
 	for _, tc := range testCases {
@@ -147,8 +147,9 @@ func TestEnvironmentService_Update_OnDemandPreview(t *testing.T) {
 
 			repository := &repomocks.EnvironmentRepository{}
 			repository.On("Update", mock.Anything, environmentID, mock.Anything).Return(existing, nil)
-			repository.On("GetOnDemandPreview", mock.Anything, environmentID).Return(tc.APIValue, nil)
-			if tc.ExpectWrite {
+			if tc.Requested == nil {
+				repository.On("GetOnDemandPreview", mock.Anything, environmentID).Return(tc.APIValue, nil).Once()
+			} else {
 				repository.On("SetOnDemandPreview", mock.Anything, environmentID, tc.Expected).Return(nil).Once()
 			}
 
@@ -160,11 +161,34 @@ func TestEnvironmentService_Update_OnDemandPreview(t *testing.T) {
 			require.NotNil(t, env.OnDemandPreview)
 			assert.Equal(t, tc.Expected, *env.OnDemandPreview)
 			repository.AssertExpectations(t)
-			if !tc.ExpectWrite {
+			if tc.Requested == nil {
 				repository.AssertNotCalled(t, "SetOnDemandPreview", mock.Anything, mock.Anything, mock.Anything)
+			} else {
+				repository.AssertNotCalled(t, "GetOnDemandPreview", mock.Anything, mock.Anything)
 			}
 		})
 	}
+}
+
+// A 403 on the rule read counts as not-found in apierrors: it must not remove the environment from the state.
+func TestEnvironmentService_Get_RuleReadFailureIsNotNotFound(t *testing.T) {
+	t.Parallel()
+
+	existing := newEnvironmentFixture(t)
+	environmentID := existing.ID.String()
+	ruleErr := apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentDeploymentRule, environmentID, &http.Response{StatusCode: http.StatusForbidden, Status: "403 Forbidden"}, errors.New("403 Forbidden"))
+	require.True(t, apierrors.IsErrNotFound(ruleErr))
+
+	repository := &repomocks.EnvironmentRepository{}
+	repository.On("Get", mock.Anything, environmentID).Return(existing, nil)
+	repository.On("GetOnDemandPreview", mock.Anything, environmentID).Return(false, ruleErr)
+
+	env, err := newEnvironmentServiceWith(t, repository, environmentID).Get(context.Background(), environmentID)
+
+	assert.Nil(t, env)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "environment deployment rule")
+	assert.False(t, apierrors.IsErrNotFound(err))
 }
 
 func TestEnvironmentService_Get_ReadsOnDemandPreview(t *testing.T) {

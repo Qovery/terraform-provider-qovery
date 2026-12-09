@@ -39,8 +39,10 @@ explained in the matching upgrade guide.
 ### Changed
 
 - Creating or replacing a `qovery_environment` without `on_demand_preview` now gives `false`,
-  also under a project deployment rule (which gives `true` from the Console). Declare
-  `on_demand_preview = true` before upgrading if you rely on it. (QOV-2790)
+  also under a project deployment rule (which gives `true` from the Console). Existing
+  environments keep their value. If you rely on a project deployment rule to turn it on, declare
+  `on_demand_preview = true` on those environments after upgrading, before any create or
+  replace. (QOV-2790)
 
 ### Fixed
 

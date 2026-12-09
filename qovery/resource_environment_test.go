@@ -9,7 +9,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/pkg/errors"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
@@ -461,6 +464,35 @@ func TestAcc_EnvironmentOnDemandPreview(t *testing.T) {
 	})
 }
 
+// The environment that replaces one with on_demand_preview = true gets false when the attribute is removed.
+func TestAcc_EnvironmentOnDemandPreviewResetsOnReplacement(t *testing.T) {
+	t.Parallel()
+	testName := "environment-on-demand-preview-replace"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccEnvironmentDualProjectConfigWithAttributes(testName, "a", "on_demand_preview = true"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "true"),
+			},
+			{
+				Config: testAccEnvironmentDualProjectConfig(testName, "b"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("qovery_environment.test", plancheck.ResourceActionReplace),
+						plancheck.ExpectKnownValue("qovery_environment.test", tfjsonpath.New("on_demand_preview"), knownvalue.Bool(false)),
+					},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
+			},
+		},
+	})
+}
+
 // An environment created without on_demand_preview gets false.
 func TestAcc_EnvironmentOnDemandPreviewDefaultsToFalseOnCreate(t *testing.T) {
 	t.Parallel()
@@ -574,6 +606,10 @@ func testAccQoveryEnvironmentDestroy(resourceName string) resource.TestCheckFunc
 // Declares two projects ("a" and "b") and wires the environment to the one
 // named by target.
 func testAccEnvironmentDualProjectConfig(testName, target string) string {
+	return testAccEnvironmentDualProjectConfigWithAttributes(testName, target, "")
+}
+
+func testAccEnvironmentDualProjectConfigWithAttributes(testName, target, attributes string) string {
 	return fmt.Sprintf(`
 resource "qovery_project" "a" {
   organization_id = "%s"
@@ -589,11 +625,12 @@ resource "qovery_environment" "test" {
   cluster_id = "%s"
   project_id = qovery_project.%s.id
   name = "%s"
+  %s
 }
 `,
 		getTestOrganizationID(), generateTestName(testName),
 		getTestOrganizationID(), generateTestName(testName),
-		getTestClusterID(), target, generateTestName(testName),
+		getTestClusterID(), target, generateTestName(testName), attributes,
 	)
 }
 

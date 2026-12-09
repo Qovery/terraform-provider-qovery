@@ -126,7 +126,8 @@ func (s environmentService) Get(ctx context.Context, environmentID string) (*env
 
 	onDemandPreview, err := s.environmentRepository.GetOnDemandPreview(ctx, environmentID)
 	if err != nil {
-		return nil, errors.Wrap(err, environment.ErrFailedToGetEnvironment.Error())
+		// Dropped from the chain: only the environment's own not-found may remove it from the state.
+		return nil, errors.Wrap(errors.New(err.Error()), environment.ErrFailedToGetEnvironment.Error())
 	}
 	env.OnDemandPreview = &onDemandPreview
 
@@ -221,16 +222,11 @@ func (s environmentService) Delete(ctx context.Context, environmentID string) er
 	return nil
 }
 
-// updateOnDemandPreview writes the requested value only when it differs from Qovery's, and
-// returns the value the environment holds afterwards.
+// updateOnDemandPreview writes the requested value, which the repository skips when Qovery
+// already holds it, and returns the value the environment holds afterwards.
 func (s environmentService) updateOnDemandPreview(ctx context.Context, environmentID string, requested *bool) (bool, error) {
-	current, err := s.environmentRepository.GetOnDemandPreview(ctx, environmentID)
-	if err != nil {
-		return false, err
-	}
-
-	if requested == nil || *requested == current {
-		return current, nil
+	if requested == nil {
+		return s.environmentRepository.GetOnDemandPreview(ctx, environmentID)
 	}
 
 	if err := s.environmentRepository.SetOnDemandPreview(ctx, environmentID, *requested); err != nil {

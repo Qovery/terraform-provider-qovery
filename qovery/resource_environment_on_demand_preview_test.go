@@ -47,6 +47,8 @@ func TestEnvironmentOnDemandPreviewPlan(t *testing.T) {
 	}{
 		{TestName: "create_unset_plans_false", State: noResource, ConfigValue: types.BoolNull(), StateValue: types.BoolNull(), ExpectedPlan: types.BoolValue(false)},
 		{TestName: "create_true_plans_true", State: noResource, ConfigValue: types.BoolValue(true), StateValue: types.BoolNull(), ExpectedPlan: types.BoolValue(true)},
+		// Terraform plans the create half of a replacement again with a null prior state.
+		{TestName: "replacement_unset_plans_false_although_the_prior_was_true", State: noResource, ConfigValue: types.BoolNull(), StateValue: types.BoolNull(), ExpectedPlan: types.BoolValue(false)},
 		{TestName: "create_unknown_stays_unknown", State: noResource, ConfigValue: types.BoolUnknown(), StateValue: types.BoolNull(), ExpectedPlan: types.BoolUnknown()},
 		{TestName: "update_unset_plans_prior_true", State: existingResource, ConfigValue: types.BoolNull(), StateValue: types.BoolValue(true), ExpectedPlan: types.BoolValue(true)},
 		{TestName: "update_unset_plans_prior_false", State: existingResource, ConfigValue: types.BoolNull(), StateValue: types.BoolValue(false), ExpectedPlan: types.BoolValue(false)},

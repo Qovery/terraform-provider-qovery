@@ -157,7 +157,7 @@ func (m falseOnCreateBoolModifier) PlanModifyBool(_ context.Context, req planmod
 }
 
 // FalseOnCreateBool returns a plan modifier that plans false for an unconfigured bool on create,
-// including the create half of a replacement.
+// including the create half of a replacement, which Terraform plans again with a null prior state.
 func FalseOnCreateBool() planmodifier.Bool {
 	return falseOnCreateBoolModifier{}
 }

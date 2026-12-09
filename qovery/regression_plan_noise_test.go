@@ -35,7 +35,8 @@ func preservesState(m planmodifier.Describer) bool {
 		portPublicPathModifier:
 		return true
 	// These plan the q-core default when the attribute is omitted, which keeps the plan
-	// known like a schema Default does.
+	// known like a schema Default does. falseOnCreateBoolModifier does so on create only:
+	// TestEnvironmentOnDemandPreviewPlan covers the update side.
 	case portNameDefaultModifier,
 		jobIconUriDefaultModifier,
 		jobLifecycleTypeDefaultModifier,
