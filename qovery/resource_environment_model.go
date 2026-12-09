@@ -28,6 +28,7 @@ type Environment struct {
 	SecretFiles                  types.Set    `tfsdk:"secret_files"`
 	ExternalSecrets              types.Set    `tfsdk:"external_secrets"`
 	ExternalSecretFiles          types.Set    `tfsdk:"external_secret_files"`
+	OnDemandPreview              types.Bool   `tfsdk:"on_demand_preview"`
 }
 
 func (e Environment) EnvironmentVariableList() EnvironmentVariableList {
@@ -98,12 +99,14 @@ func (e Environment) toCreateEnvironmentRequest(secretValuesWo writeOnlySecretVa
 		SecretFiles:                  e.SecretFileList().diffRequest(nil),
 		ExternalSecrets:              e.ExternalSecretList().diffRequest(nil),
 		ExternalSecretFiles:          e.ExternalSecretFileList().diffRequest(nil),
+		OnDemandPreview:              ToBoolPointer(e.OnDemandPreview),
 	}, nil
 }
 
 // toUpdateEnvironmentRequest builds the request from the plan. secretValuesWo holds the
-// secrets[].value_wo read from the config.
-func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesWo writeOnlySecretValues) (*environment.UpdateServiceRequest, error) {
+// secrets[].value_wo read from the config. configOnDemandPreview is the config value: the plan
+// holds the prior value when it is omitted, which must not be written.
+func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesWo writeOnlySecretValues, configOnDemandPreview types.Bool) (*environment.UpdateServiceRequest, error) {
 	var mode *environment.Mode
 	if !e.Mode.IsNull() {
 		m, err := environment.NewModeFromString(ToString(e.Mode))
@@ -128,6 +131,7 @@ func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesW
 		SecretFiles:                  e.SecretFileList().diffRequest(state.SecretFileList()),
 		ExternalSecrets:              e.ExternalSecretList().diffRequest(state.ExternalSecretList()),
 		ExternalSecretFiles:          e.ExternalSecretFileList().diffRequest(state.ExternalSecretFileList()),
+		OnDemandPreview:              ToBoolPointer(configOnDemandPreview),
 	}, nil
 }
 
@@ -149,6 +153,7 @@ func convertDomainEnvironmentToEnvironment(ctx context.Context, state Environmen
 		SecretFiles:                  convertDomainSecretsToSecretFileList(state.SecretFiles, env.Secrets, variable.ScopeEnvironment).toTerraformSet(ctx),
 		ExternalSecrets:              convertDomainExternalSecretsToExternalSecretList(env.ExternalSecrets, state.ExternalSecrets, variable.ScopeEnvironment).toTerraformSet(ctx),
 		ExternalSecretFiles:          convertDomainExternalSecretFilesToExternalSecretFileList(env.ExternalSecretFiles, state.ExternalSecretFiles, variable.ScopeEnvironment).toTerraformSet(ctx),
+		OnDemandPreview:              FromBoolPointer(env.OnDemandPreview),
 	}
 }
 

@@ -37,6 +37,8 @@ type CreateServiceRequest struct {
 	SecretFiles                  secret.DiffRequest
 	ExternalSecrets              variable.ExternalSecretDiffRequest
 	ExternalSecretFiles          variable.ExternalSecretFileDiffRequest
+	// OnDemandPreview nil creates the environment with on-demand preview off.
+	OnDemandPreview *bool
 }
 
 // Validate returns an error to tell whether the CreateServiceRequest is valid or not.
@@ -74,6 +76,8 @@ type UpdateServiceRequest struct {
 	SecretFiles                  secret.DiffRequest
 	ExternalSecrets              variable.ExternalSecretDiffRequest
 	ExternalSecretFiles          variable.ExternalSecretFileDiffRequest
+	// OnDemandPreview nil keeps the value Qovery holds.
+	OnDemandPreview *bool
 }
 
 // Validate returns an error to tell whether the UpdateServiceRequest is valid or not.

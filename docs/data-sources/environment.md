@@ -35,6 +35,7 @@ data "qovery_environment" "my_environment" {
 - `external_secret_files` (Attributes Set) External secret files of the environment, read from an external secret manager and mounted as files. (see [below for nested schema](#nestedatt--external_secret_files))
 - `external_secrets` (Attributes Set) External secrets of the environment, read from an external secret manager such as AWS Secrets Manager. (see [below for nested schema](#nestedatt--external_secrets))
 - `name` (String) Name of the environment.
+- `on_demand_preview` (Boolean) Whether the preview environments of this environment start on request: when a pull request opens, Qovery comments the commands that start the preview instead of starting it. It has an effect only when a service of the environment has `auto_preview = true`.
 - `project_id` (String) ID of the project.
 - `secret_files` (Attributes Set) Secret files of the environment, each mounted as a file. (see [below for nested schema](#nestedatt--secret_files))
 

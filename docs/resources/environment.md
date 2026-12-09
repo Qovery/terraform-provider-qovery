@@ -22,6 +22,39 @@ resource "qovery_environment" "my_environment" {
     }
   ]
 }
+
+# Previews of this environment start on request: when a pull request opens, Qovery comments the
+# commands that start the preview. It has an effect only on services with `auto_preview = true`.
+resource "qovery_environment" "on_demand_previews" {
+  project_id        = qovery_project.my_project.id
+  cluster_id        = qovery_cluster.my_cluster.id
+  name              = "staging"
+  on_demand_preview = true
+}
+
+resource "qovery_application" "frontend" {
+  environment_id = qovery_environment.on_demand_previews.id
+  name           = "frontend"
+  auto_preview   = true
+
+  git_repository = {
+    url    = "https://github.com/my-org/frontend.git"
+    branch = "main"
+  }
+  dockerfile_path = "Dockerfile"
+}
+
+resource "qovery_application" "backend" {
+  environment_id = qovery_environment.on_demand_previews.id
+  name           = "backend"
+  auto_preview   = true
+
+  git_repository = {
+    url    = "https://github.com/my-org/backend.git"
+    branch = "main"
+  }
+  dockerfile_path = "Dockerfile"
+}
 ```
 
 You can find complete examples within these repositories:
@@ -46,6 +79,7 @@ You can find complete examples within these repositories:
 - `mode` (String) Mode of the environment.
 	- Can be: `DEVELOPMENT`, `PREVIEW`, `PRODUCTION`, `STAGING`.
 	- Default: `DEVELOPMENT`.
+- `on_demand_preview` (Boolean) Whether the preview environments of this environment start on request: when a pull request opens, Qovery comments the commands that start the preview instead of starting it. It has an effect only when a service of the environment has `auto_preview = true`. Set to `false` on creation when omitted. Removing it from the configuration keeps the current value.
 - `secret_aliases` (Attributes Set) Secret aliases of the environment. An alias gives an existing secret another name. The aliases Qovery creates for the outputs of jobs, Terraform services and blueprints stay out of the state unless the configuration declares them, so an apply does not delete them. (see [below for nested schema](#nestedatt--secret_aliases))
 - `secret_files` (Attributes Set) Secret files of the environment, each mounted as a file. (see [below for nested schema](#nestedatt--secret_files))
 - `secret_overrides` (Attributes Set) Secret overrides of the environment. An override replaces the value of a secret inherited from a broader scope. (see [below for nested schema](#nestedatt--secret_overrides))

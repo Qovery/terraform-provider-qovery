@@ -30,6 +30,7 @@ const (
 	APIResourceDatabase                           APIResource = "database"
 	APIResourceDatabaseStatus                     APIResource = "database status"
 	APIResourceEnvironment                        APIResource = "environment"
+	APIResourceEnvironmentDeploymentRule          APIResource = "environment deployment rule"
 	APIResourceEnvironmentEnvironmentVariable     APIResource = "environment environment variable"
 	APIResourceEnvironmentSecret                  APIResource = "environment secret"
 	APIResourceEnvironmentStatus                  APIResource = "environment status"

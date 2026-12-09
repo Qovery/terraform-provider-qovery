@@ -235,6 +235,111 @@ func (_c *EnvironmentRepository_Get_Call) RunAndReturn(run func(context.Context,
 	return _c
 }
 
+// GetOnDemandPreview provides a mock function with given fields: ctx, environmentID
+func (_m *EnvironmentRepository) GetOnDemandPreview(ctx context.Context, environmentID string) (bool, error) {
+	ret := _m.Called(ctx, environmentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOnDemandPreview")
+	}
+
+	var r0 bool
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
+		return rf(ctx, environmentID)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string) bool); ok {
+		r0 = rf(ctx, environmentID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = rf(ctx, environmentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// EnvironmentRepository_GetOnDemandPreview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOnDemandPreview'
+type EnvironmentRepository_GetOnDemandPreview_Call struct {
+	*mock.Call
+}
+
+// GetOnDemandPreview is a helper method to define mock.On call
+//   - ctx context.Context
+//   - environmentID string
+func (_e *EnvironmentRepository_Expecter) GetOnDemandPreview(ctx interface{}, environmentID interface{}) *EnvironmentRepository_GetOnDemandPreview_Call {
+	return &EnvironmentRepository_GetOnDemandPreview_Call{Call: _e.mock.On("GetOnDemandPreview", ctx, environmentID)}
+}
+
+func (_c *EnvironmentRepository_GetOnDemandPreview_Call) Run(run func(ctx context.Context, environmentID string)) *EnvironmentRepository_GetOnDemandPreview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string))
+	})
+	return _c
+}
+
+func (_c *EnvironmentRepository_GetOnDemandPreview_Call) Return(_a0 bool, _a1 error) *EnvironmentRepository_GetOnDemandPreview_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *EnvironmentRepository_GetOnDemandPreview_Call) RunAndReturn(run func(context.Context, string) (bool, error)) *EnvironmentRepository_GetOnDemandPreview_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetOnDemandPreview provides a mock function with given fields: ctx, environmentID, onDemandPreview
+func (_m *EnvironmentRepository) SetOnDemandPreview(ctx context.Context, environmentID string, onDemandPreview bool) error {
+	ret := _m.Called(ctx, environmentID, onDemandPreview)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetOnDemandPreview")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, bool) error); ok {
+		r0 = rf(ctx, environmentID, onDemandPreview)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// EnvironmentRepository_SetOnDemandPreview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetOnDemandPreview'
+type EnvironmentRepository_SetOnDemandPreview_Call struct {
+	*mock.Call
+}
+
+// SetOnDemandPreview is a helper method to define mock.On call
+//   - ctx context.Context
+//   - environmentID string
+//   - onDemandPreview bool
+func (_e *EnvironmentRepository_Expecter) SetOnDemandPreview(ctx interface{}, environmentID interface{}, onDemandPreview interface{}) *EnvironmentRepository_SetOnDemandPreview_Call {
+	return &EnvironmentRepository_SetOnDemandPreview_Call{Call: _e.mock.On("SetOnDemandPreview", ctx, environmentID, onDemandPreview)}
+}
+
+func (_c *EnvironmentRepository_SetOnDemandPreview_Call) Run(run func(ctx context.Context, environmentID string, onDemandPreview bool)) *EnvironmentRepository_SetOnDemandPreview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(bool))
+	})
+	return _c
+}
+
+func (_c *EnvironmentRepository_SetOnDemandPreview_Call) Return(_a0 error) *EnvironmentRepository_SetOnDemandPreview_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *EnvironmentRepository_SetOnDemandPreview_Call) RunAndReturn(run func(context.Context, string, bool) error) *EnvironmentRepository_SetOnDemandPreview_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function with given fields: ctx, environmentID, request
 func (_m *EnvironmentRepository) Update(ctx context.Context, environmentID string, request environment.UpdateRepositoryRequest) (*environment.Environment, error) {
 	ret := _m.Called(ctx, environmentID, request)

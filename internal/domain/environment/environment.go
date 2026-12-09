@@ -47,6 +47,7 @@ type Environment struct {
 	Secrets                     secret.Secrets
 	ExternalSecrets             variable.ExternalSecrets
 	ExternalSecretFiles         variable.ExternalSecretFiles
+	OnDemandPreview             *bool
 }
 
 // Validate returns an error to tell whether the Environment domain model is valid or not.

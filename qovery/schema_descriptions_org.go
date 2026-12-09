@@ -39,6 +39,9 @@ const (
 	environmentProjectIDDescription = "ID of the project."
 	environmentClusterIDDescription = "ID of the cluster the environment deploys to."
 	environmentModeDescription      = "Mode of the environment."
+
+	environmentOnDemandPreviewDescription = "Whether the preview environments of this environment start on request: when a pull request opens, Qovery comments the commands that start the preview instead of starting it. It has an effect only when a service of the environment has `auto_preview = true`."
+	environmentOnDemandPreviewRemovalNote = " Set to `false` on creation when omitted. Removing it from the configuration keeps the current value."
 )
 
 // Annotations and labels groups.

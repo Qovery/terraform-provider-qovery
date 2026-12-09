@@ -62,3 +62,22 @@ func newQoveryCreateEnvironmentModeEnumFromDomain(mode *environment.Mode) (*qove
 
 	return m, nil
 }
+
+// newQoveryEnvironmentDeploymentRuleEditRequest builds the full-replace edit request that changes only
+// on_demand_preview, copying every other field of rule as is. It returns nil when rule already holds the value.
+func newQoveryEnvironmentDeploymentRuleEditRequest(rule *qovery.EnvironmentDeploymentRule, onDemandPreview bool) *qovery.EnvironmentDeploymentRuleEditRequest {
+	if rule.GetOnDemandPreview() == onDemandPreview {
+		return nil
+	}
+
+	// Not NewEnvironmentDeploymentRuleEditRequest: its defaults turn auto_stop and auto_preview off.
+	return &qovery.EnvironmentDeploymentRuleEditRequest{
+		OnDemandPreview: &onDemandPreview,
+		AutoPreview:     rule.AutoPreview,
+		AutoStop:        rule.AutoStop,
+		Timezone:        rule.Timezone,
+		StartTime:       rule.StartTime,
+		StopTime:        rule.StopTime,
+		Weekdays:        rule.Weekdays,
+	}
+}
