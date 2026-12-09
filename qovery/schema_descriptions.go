@@ -322,6 +322,12 @@ func storageDescriptions(kind string) storageDescription {
 	}
 }
 
+// Appended on the application and container resources only: a data source reads the storage.
+const (
+	storageSizeGrowOnlyNote       = " Once the service has been deployed, it can grow but never shrink."
+	storageMountPointReplacesNote = " Changing it replaces the storage with a new, empty disk."
+)
+
 // customDomainDescription holds the descriptions of the custom_domains attribute of application,
 // container and helm, and of its nested attributes.
 type customDomainDescription struct {
