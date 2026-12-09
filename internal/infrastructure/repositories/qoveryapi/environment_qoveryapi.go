@@ -91,3 +91,48 @@ func (c environmentQoveryAPI) Exists(ctx context.Context, environmentID string) 
 		Execute()
 	return resp.StatusCode < 400
 }
+
+// GetOnDemandPreview calls Qovery's API to read whether the environment's deployment rule has on-demand preview on.
+func (c environmentQoveryAPI) GetOnDemandPreview(ctx context.Context, environmentID string) (bool, error) {
+	rule, err := c.getDeploymentRule(ctx, environmentID)
+	if err != nil {
+		return false, err
+	}
+
+	return rule.GetOnDemandPreview(), nil
+}
+
+// SetOnDemandPreview calls Qovery's API to set on-demand preview on the environment's deployment rule.
+// It writes nothing when the rule already holds the value.
+func (c environmentQoveryAPI) SetOnDemandPreview(ctx context.Context, environmentID string, onDemandPreview bool) error {
+	rule, err := c.getDeploymentRule(ctx, environmentID)
+	if err != nil {
+		return err
+	}
+
+	req := newQoveryEnvironmentDeploymentRuleEditRequest(rule, onDemandPreview)
+	if req == nil {
+		return nil
+	}
+
+	_, resp, err := c.client.EnvironmentDeploymentRuleAPI.
+		EditEnvironmentDeploymentRule(ctx, environmentID, rule.Id).
+		EnvironmentDeploymentRuleEditRequest(*req).
+		Execute()
+	if err != nil || resp.StatusCode >= 400 {
+		return apierrors.NewUpdateAPIError(apierrors.APIResourceEnvironmentDeploymentRule, environmentID, resp, err)
+	}
+
+	return nil
+}
+
+func (c environmentQoveryAPI) getDeploymentRule(ctx context.Context, environmentID string) (*qovery.EnvironmentDeploymentRule, error) {
+	rule, resp, err := c.client.EnvironmentDeploymentRuleAPI.
+		GetEnvironmentDeploymentRule(ctx, environmentID).
+		Execute()
+	if err != nil || resp.StatusCode >= 400 {
+		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentDeploymentRule, environmentID, resp, err)
+	}
+
+	return rule, nil
+}

@@ -86,6 +86,10 @@ func (r environmentDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 					validators.NewStringEnumValidator(clientEnumToStringArray(environment.AllowedModeValues)),
 				},
 			},
+			"on_demand_preview": schema.BoolAttribute{
+				MarkdownDescription: environmentOnDemandPreviewDescription,
+				Computed:            true,
+			},
 			"built_in_environment_variables": schema.ListNestedAttribute{
 				MarkdownDescription: builtInEnvVars.List,
 				Computed:            true,

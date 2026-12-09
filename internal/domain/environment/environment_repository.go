@@ -16,6 +16,8 @@ type Repository interface {
 	Update(ctx context.Context, environmentID string, request UpdateRepositoryRequest) (*Environment, error)
 	Delete(ctx context.Context, environmentID string) error
 	Exists(ctx context.Context, environmentId string) bool
+	GetOnDemandPreview(ctx context.Context, environmentID string) (bool, error)
+	SetOnDemandPreview(ctx context.Context, environmentID string, onDemandPreview bool) error
 }
 
 // CreateRepositoryRequest represents the parameters needed to create an Environment.

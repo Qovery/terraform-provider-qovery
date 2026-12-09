@@ -138,6 +138,30 @@ func UseNonNullStateForUnknownBool() planmodifier.Bool {
 	return useNonNullStateForUnknownBoolModifier{}
 }
 
+// falseOnCreateBoolModifier plans false for an unconfigured Computed bool when the resource is
+// created, and leaves the plan alone on an existing resource.
+type falseOnCreateBoolModifier struct{}
+
+func (m falseOnCreateBoolModifier) Description(_ context.Context) string {
+	return "Defaults to false on creation when not configured."
+}
+
+func (m falseOnCreateBoolModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m falseOnCreateBoolModifier) PlanModifyBool(_ context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if req.State.Raw.IsNull() && req.ConfigValue.IsNull() {
+		resp.PlanValue = types.BoolValue(false)
+	}
+}
+
+// FalseOnCreateBool returns a plan modifier that plans false for an unconfigured bool on create,
+// including the create half of a replacement.
+func FalseOnCreateBool() planmodifier.Bool {
+	return falseOnCreateBoolModifier{}
+}
+
 // useStateUnlessPortsChangeModifier preserves the prior state value for a Computed
 // string attribute unless the resource's "ports" attribute is changing. When ports
 // change (e.g. adding a public port), attributes like external_host may be assigned

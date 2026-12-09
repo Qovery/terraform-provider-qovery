@@ -427,6 +427,60 @@ func TestAcc_EnvironmentWithMode(t *testing.T) {
 
 // Asserts that changing project_id on an existing qovery_environment triggers
 // a destroy-and-recreate (new resource ID) rather than an in-place update.
+func TestAcc_EnvironmentOnDemandPreview(t *testing.T) {
+	t.Parallel()
+	testName := "environment-on-demand-preview"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccEnvironmentDefaultConfigWithOnDemandPreview(testName, "true"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccQoveryEnvironmentExists("qovery_environment.test"),
+					resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "true"),
+				),
+			},
+			{
+				Config:           testAccEnvironmentDefaultConfigWithOnDemandPreview(testName, "false"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
+			},
+			// Removing the attribute keeps the current value.
+			{
+				Config:           testAccEnvironmentDefaultConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
+			},
+			{
+				ResourceName:      "qovery_environment.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// An environment created without on_demand_preview gets false.
+func TestAcc_EnvironmentOnDemandPreviewDefaultsToFalseOnCreate(t *testing.T) {
+	t.Parallel()
+	testName := "environment-on-demand-preview-default"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccEnvironmentDefaultConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "on_demand_preview", "false"),
+			},
+		},
+	})
+}
+
 func TestAcc_EnvironmentProjectIDChangeForcesReplacement(t *testing.T) {
 	t.Parallel()
 	testName := "environment-project-id-replace"
@@ -553,6 +607,20 @@ resource "qovery_environment" "test" {
   name = "%s"
 }
 `, testAccProjectDefaultConfig(testName), getTestClusterID(), generateTestName(testName),
+	)
+}
+
+func testAccEnvironmentDefaultConfigWithOnDemandPreview(testName string, onDemandPreview string) string {
+	return fmt.Sprintf(`
+%s
+
+resource "qovery_environment" "test" {
+  cluster_id        = "%s"
+  project_id        = qovery_project.test.id
+  name              = "%s"
+  on_demand_preview = %s
+}
+`, testAccProjectDefaultConfig(testName), getTestClusterID(), generateTestName(testName), onDemandPreview,
 	)
 }
 

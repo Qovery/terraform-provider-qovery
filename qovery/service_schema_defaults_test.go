@@ -122,6 +122,7 @@ func TestServiceSchemaExceptionsKeepNoDefault(t *testing.T) {
 		{TestName: "helm_blueprint_id", Resource: helmResource{}, Path: path.Root("blueprint_id")},
 		{TestName: "terraform_service_blueprint_id", Resource: terraformServiceResource{}, Path: path.Root("blueprint_id")},
 		{TestName: "database_instance_type", Resource: databaseResource{}, Path: path.Root("instance_type")},
+		{TestName: "environment_on_demand_preview", Resource: environmentResource{}, Path: path.Root("on_demand_preview")},
 	}
 
 	for _, tc := range testCases {

@@ -31,6 +31,16 @@ explained in the matching upgrade guide.
   Plan rejects a path on a port that is not a public `HTTP` or `GRPC` port, a value without a
   leading `/`, a rewrite without a path, and different rewrites on one service. Paths on
   `qovery_helm` ports are not supported yet. (QOV-2571)
+- `qovery_environment` takes `on_demand_preview`: when `true`, a pull request on a service with
+  `auto_preview = true` gets a comment with the commands that start its preview, instead of a
+  preview started right away. Removing the attribute keeps the current value. The
+  `qovery_environment` data source reports it. (QOV-2790)
+
+### Changed
+
+- Creating or replacing a `qovery_environment` without `on_demand_preview` now gives `false`,
+  also under a project deployment rule (which gives `true` from the Console). Declare
+  `on_demand_preview = true` before upgrading if you rely on it. (QOV-2790)
 
 ### Fixed
 

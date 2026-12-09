@@ -77,6 +77,14 @@ func (s environmentService) Create(ctx context.Context, projectID string, reques
 		return nil, errors.Wrap(err, environment.ErrFailedToCreateEnvironment.Error())
 	}
 
+	// Set even when undeclared: a project deployment rule may have created the environment with
+	// on-demand preview on. The environment is returned with the error so its id reaches the state.
+	onDemandPreview := request.OnDemandPreview != nil && *request.OnDemandPreview
+	if err := s.environmentRepository.SetOnDemandPreview(ctx, env.ID.String(), onDemandPreview); err != nil {
+		return env, errors.Wrap(err, environment.ErrFailedToCreateEnvironment.Error())
+	}
+	env.OnDemandPreview = &onDemandPreview
+
 	overridesAuthorizedScopes := make(map[variable.Scope]struct{})
 	overridesAuthorizedScopes[variable.ScopeProject] = struct{}{}
 	_, err = s.variableService.Update(ctx, env.ID.String(), request.EnvironmentVariables, request.EnvironmentVariableAliases, request.EnvironmentVariableOverrides, request.EnvironmentVariableFiles, overridesAuthorizedScopes)
@@ -116,6 +124,12 @@ func (s environmentService) Get(ctx context.Context, environmentID string) (*env
 		return nil, errors.Wrap(err, environment.ErrFailedToGetEnvironment.Error())
 	}
 
+	onDemandPreview, err := s.environmentRepository.GetOnDemandPreview(ctx, environmentID)
+	if err != nil {
+		return nil, errors.Wrap(err, environment.ErrFailedToGetEnvironment.Error())
+	}
+	env.OnDemandPreview = &onDemandPreview
+
 	env, err = s.refreshEnvironment(ctx, *env)
 	if err != nil {
 		return nil, errors.Wrap(err, environment.ErrFailedToGetEnvironment.Error())
@@ -138,6 +152,12 @@ func (s environmentService) Update(ctx context.Context, environmentID string, re
 	if err != nil {
 		return nil, errors.Wrap(err, environment.ErrFailedToUpdateEnvironment.Error())
 	}
+
+	onDemandPreview, err := s.updateOnDemandPreview(ctx, environmentID, request.OnDemandPreview)
+	if err != nil {
+		return nil, errors.Wrap(err, environment.ErrFailedToUpdateEnvironment.Error())
+	}
+	env.OnDemandPreview = &onDemandPreview
 
 	overridesAuthorizedScopes := make(map[variable.Scope]struct{})
 	overridesAuthorizedScopes[variable.ScopeProject] = struct{}{}
@@ -199,6 +219,25 @@ func (s environmentService) Delete(ctx context.Context, environmentID string) er
 	}
 
 	return nil
+}
+
+// updateOnDemandPreview writes the requested value only when it differs from Qovery's, and
+// returns the value the environment holds afterwards.
+func (s environmentService) updateOnDemandPreview(ctx context.Context, environmentID string, requested *bool) (bool, error) {
+	current, err := s.environmentRepository.GetOnDemandPreview(ctx, environmentID)
+	if err != nil {
+		return false, err
+	}
+
+	if requested == nil || *requested == current {
+		return current, nil
+	}
+
+	if err := s.environmentRepository.SetOnDemandPreview(ctx, environmentID, *requested); err != nil {
+		return false, err
+	}
+
+	return *requested, nil
 }
 
 func (s environmentService) refreshEnvironment(ctx context.Context, env environment.Environment) (*environment.Environment, error) {

@@ -2,11 +2,13 @@ package qoveryapi
 
 import (
 	"testing"
+	"time"
 
 	"github.com/AlekSi/pointer"
 	"github.com/brianvoe/gofakeit/v6"
 	"github.com/qovery/qovery-client-go"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
 )
@@ -164,6 +166,67 @@ func TestNewQoveryEnvironmentEditRequestFromDomain(t *testing.T) {
 			} else {
 				assert.Equal(t, tc.Request.Mode.String(), string(*req.Mode))
 			}
+		})
+	}
+}
+
+func TestNewQoveryEnvironmentDeploymentRuleEditRequest(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 1, 1, 8, 0, 0, 0, time.UTC)
+	stop := time.Date(2026, 1, 1, 19, 30, 0, 0, time.UTC)
+	weekdays := []qovery.WeekdayEnum{qovery.WEEKDAYENUM_MONDAY, qovery.WEEKDAYENUM_TUESDAY}
+
+	testCases := []struct {
+		TestName        string
+		Rule            qovery.EnvironmentDeploymentRule
+		OnDemandPreview bool
+		ExpectNil       bool
+	}{
+		{
+			TestName:        "copies_every_other_field",
+			Rule:            qovery.EnvironmentDeploymentRule{Id: gofakeit.UUID(), OnDemandPreview: pointer.ToBool(false), AutoStop: pointer.ToBool(true), AutoPreview: pointer.ToBool(true), Timezone: "UTC", StartTime: start, StopTime: stop, Weekdays: weekdays},
+			OnDemandPreview: true,
+		},
+		{
+			TestName:        "nil_fields_stay_nil",
+			Rule:            qovery.EnvironmentDeploymentRule{Id: gofakeit.UUID(), OnDemandPreview: pointer.ToBool(true), Timezone: "UTC", StartTime: start, StopTime: stop, Weekdays: weekdays},
+			OnDemandPreview: false,
+		},
+		{
+			TestName:        "unchanged_value_writes_nothing",
+			Rule:            qovery.EnvironmentDeploymentRule{Id: gofakeit.UUID(), OnDemandPreview: pointer.ToBool(true), AutoStop: pointer.ToBool(true), Timezone: "UTC", StartTime: start, StopTime: stop, Weekdays: weekdays},
+			OnDemandPreview: true,
+			ExpectNil:       true,
+		},
+		{
+			TestName:        "absent_value_reads_as_false",
+			Rule:            qovery.EnvironmentDeploymentRule{Id: gofakeit.UUID(), Timezone: "UTC", StartTime: start, StopTime: stop, Weekdays: weekdays},
+			OnDemandPreview: false,
+			ExpectNil:       true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			req := newQoveryEnvironmentDeploymentRuleEditRequest(&tc.Rule, tc.OnDemandPreview)
+			if tc.ExpectNil {
+				assert.Nil(t, req)
+				return
+			}
+
+			require.NotNil(t, req)
+			assert.Equal(t, qovery.EnvironmentDeploymentRuleEditRequest{
+				OnDemandPreview: pointer.ToBool(tc.OnDemandPreview),
+				AutoPreview:     tc.Rule.AutoPreview,
+				AutoStop:        tc.Rule.AutoStop,
+				Timezone:        tc.Rule.Timezone,
+				StartTime:       tc.Rule.StartTime,
+				StopTime:        tc.Rule.StopTime,
+				Weekdays:        tc.Rule.Weekdays,
+			}, *req)
 		})
 	}
 }

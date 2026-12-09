@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
@@ -105,6 +107,18 @@ func (r environmentResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Default:  stringdefault.StaticString(environment.DefaultMode.String()),
 				Validators: []validator.String{
 					validators.NewStringEnumValidator(clientEnumToStringArray(environment.AllowedModeValues)),
+				},
+			},
+			"on_demand_preview": schema.BoolAttribute{
+				MarkdownDescription: environmentOnDemandPreviewDescription + environmentOnDemandPreviewRemovalNote,
+				Optional:            true,
+				Computed:            true,
+				// Documented exception to the config-is-source-of-truth rule: removal keeps the value,
+				// so an undeclared value set in the Console is never reset. Not UseStateForUnknown: it
+				// plans the null prior of a state written before the attribute existed.
+				PlanModifiers: []planmodifier.Bool{
+					FalseOnCreateBool(),
+					boolplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"built_in_environment_variables": schema.ListNestedAttribute{
@@ -287,6 +301,11 @@ func (r environmentResource) Create(ctx context.Context, req resource.CreateRequ
 	env, err := r.environmentService.Create(ctx, plan.ProjectId.ValueString(), *request)
 	if err != nil {
 		resp.Diagnostics.AddError("Error on environment create", err.Error())
+		if env == nil {
+			return
+		}
+		// The environment exists in Qovery: save it so Terraform taints it instead of orphaning it.
+		resp.Diagnostics.Append(resp.State.Set(ctx, convertDomainEnvironmentToEnvironment(ctx, plan, withoutUndeclaredQoveryAliases(plan, env)))...)
 		return
 	}
 
@@ -335,7 +354,12 @@ func (r environmentResource) Update(ctx context.Context, req resource.UpdateRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	request, err := plan.toUpdateEnvironmentRequest(state, secretValuesWo)
+	var configOnDemandPreview types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("on_demand_preview"), &configOnDemandPreview)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	request, err := plan.toUpdateEnvironmentRequest(state, secretValuesWo, configOnDemandPreview)
 	if err != nil {
 		resp.Diagnostics.AddError(err.Error(), err.Error())
 		return
