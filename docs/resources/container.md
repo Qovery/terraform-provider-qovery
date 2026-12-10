@@ -400,7 +400,7 @@ Optional:
 
 Required:
 
-- `scalers` (Attributes List) KEDA scalers that drive the autoscaling. Set at least one. (see [below for nested schema](#nestedatt--autoscaling--scalers))
+- `scalers` (Attributes List) KEDA scalers that drive the autoscaling. Set at least one, and enable at least one. (see [below for nested schema](#nestedatt--autoscaling--scalers))
 
 Optional:
 

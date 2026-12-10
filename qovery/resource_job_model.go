@@ -91,6 +91,7 @@ type JobSchedule struct {
 	OnDelete      *ExecutionCommand `tfsdk:"on_delete"`
 	LifecycleType types.String      `tfsdk:"lifecycle_type"`
 	CronJob       *JobScheduleCron  `tfsdk:"cronjob"`
+	Keda          *JobScheduleKeda  `tfsdk:"keda"`
 }
 
 func (s JobSchedule) toUpsertRequest() job.JobSchedule {
@@ -142,12 +143,19 @@ func (s JobSchedule) toUpsertRequest() job.JobSchedule {
 		lifecycleType = lfType
 	}
 
+	var keda *job.JobScheduleKeda = nil
+	if s.Keda != nil {
+		k := s.Keda.toUpsertRequest()
+		keda = &k
+	}
+
 	return job.JobSchedule{
 		OnStart:       onStart,
 		OnStop:        onStop,
 		OnDelete:      onDelete,
 		LifecycleType: lifecycleType,
 		CronJob:       scheduledAt,
+		Keda:          keda,
 	}
 }
 
@@ -224,6 +232,16 @@ func JobScheduleFromDomainJobSchedule(s job.JobSchedule, state *JobSchedule) Job
 		cronJob = &c
 	}
 
+	var keda *JobScheduleKeda = nil
+	if s.Keda != nil {
+		var priorKeda *JobScheduleKeda
+		if state != nil {
+			priorKeda = state.Keda
+		}
+		k := JobScheduleKedaFromDomainJobScheduleKeda(*s.Keda, priorKeda)
+		keda = &k
+	}
+
 	var lifecycleType types.String
 	if s.LifecycleType == nil {
 		lifecycleType = types.StringNull()
@@ -236,6 +254,7 @@ func JobScheduleFromDomainJobSchedule(s job.JobSchedule, state *JobSchedule) Job
 		OnDelete:      onDelete,
 		LifecycleType: lifecycleType,
 		CronJob:       cronJob,
+		Keda:          keda,
 	}
 }
 

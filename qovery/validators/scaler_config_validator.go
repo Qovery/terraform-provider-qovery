@@ -33,7 +33,7 @@ func (v ScalerConfigExactlyOneValidator) ValidateList(ctx context.Context, req v
 		resp.Diagnostics.AddAttributeError(
 			req.Path,
 			"Invalid Scaler Configuration",
-			"At least one scaler is required when an autoscaling block is set.",
+			"At least one scaler is required.",
 		)
 		return
 	}
@@ -48,8 +48,11 @@ func (v ScalerConfigExactlyOneValidator) ValidateList(ctx context.Context, req v
 		attrs := obj.Attributes()
 		hasJSON := isAttrSet(attrs["config_json"])
 		hasYAML := isAttrSet(attrs["config_yaml"])
+		// A configuration built from a resource not created yet is unknown until apply: the
+		// check waits for it, so it does not reject a scaler whose only configuration is unknown.
+		configKnown := !isAttrUnknown(attrs["config_json"]) && !isAttrUnknown(attrs["config_yaml"])
 
-		if hasJSON == hasYAML {
+		if configKnown && hasJSON == hasYAML {
 			resp.Diagnostics.AddAttributeError(
 				req.Path,
 				"Invalid Scaler Configuration",
@@ -69,7 +72,7 @@ func (v ScalerConfigExactlyOneValidator) ValidateList(ctx context.Context, req v
 		resp.Diagnostics.AddAttributeError(
 			req.Path,
 			"Invalid Scaler Configuration",
-			"When a KEDA autoscaling block is set, at least one scaler must be enabled. All scalers currently have enabled = false.",
+			"All scalers have enabled = false: at least one scaler must be enabled.",
 		)
 	}
 }
@@ -86,4 +89,8 @@ func isScalerExplicitlyDisabled(v attr.Value) bool {
 
 func isAttrSet(v attr.Value) bool {
 	return v != nil && !v.IsNull() && !v.IsUnknown()
+}
+
+func isAttrUnknown(v attr.Value) bool {
+	return v != nil && v.IsUnknown()
 }

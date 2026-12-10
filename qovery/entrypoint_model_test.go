@@ -136,6 +136,7 @@ func TestDataSourceJobSchedulePrior(t *testing.T) {
 		OnStop:   &execution_command.ExecutionCommand{Entrypoint: nil},
 		OnDelete: &execution_command.ExecutionCommand{Entrypoint: strPtr("/bin/sh"), Arguments: []string{"-c"}},
 		CronJob:  &job.JobScheduleCron{Schedule: "0 * * * *", Command: execution_command.ExecutionCommand{Entrypoint: strPtr("")}},
+		Keda:     &job.JobScheduleKeda{Command: execution_command.ExecutionCommand{Entrypoint: strPtr("")}, MaxReplicaCount: 1},
 	}
 
 	schedule := JobScheduleFromDomainJobSchedule(api, dataSourceJobSchedulePrior())
@@ -146,4 +147,6 @@ func TestDataSourceJobSchedulePrior(t *testing.T) {
 	assert.Equal(t, types.StringValue("/bin/sh"), schedule.OnDelete.Entrypoint, "on_delete")
 	assert.Equal(t, []types.String{types.StringValue("-c")}, schedule.OnDelete.Arguments, "on_delete arguments")
 	assert.Equal(t, types.StringValue(""), schedule.CronJob.Command.Entrypoint, "cronjob.command")
+	assert.Equal(t, types.StringValue(""), schedule.Keda.Command.Entrypoint, "keda.command")
+	assert.Nil(t, schedule.Keda.Command.Arguments, "keda.command arguments")
 }

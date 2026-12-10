@@ -12,32 +12,9 @@ import (
 // `mode`; KEDA is currently the only variant, so the wrapper is always built
 // from a KedaAutoscalingRequest with Mode=KEDA.
 func ToQoveryRequest(p AutoscalingPolicy) (qovery.AutoscalingPolicyRequest, error) {
-	scalers := make([]qovery.KedaScalerRequest, 0, len(p.Scalers))
-	for _, s := range p.Scalers {
-		scaler := qovery.NewKedaScalerRequest(s.ScalerType, qovery.KedaScalerRole(s.Role))
-		scaler.Enabled = &s.Enabled
-		if s.ID != "" {
-			scaler.Id = &s.ID
-		}
-
-		switch {
-		case s.Config.ConfigJSON != "":
-			var configJSON map[string]any
-			if err := json.Unmarshal([]byte(s.Config.ConfigJSON), &configJSON); err != nil {
-				return qovery.AutoscalingPolicyRequest{}, errors.Wrap(err, "failed to parse scaler config_json")
-			}
-			scaler.ConfigJson = configJSON
-		case s.Config.ConfigYAML != "":
-			scaler.ConfigYaml = &s.Config.ConfigYAML
-		}
-
-		if s.TriggerAuth != nil {
-			triggerAuth := qovery.NewKedaTriggerAuthenticationRequest(s.TriggerAuth.Name)
-			triggerAuth.ConfigYaml = s.TriggerAuth.ConfigYAML
-			scaler.TriggerAuthentication = triggerAuth
-		}
-
-		scalers = append(scalers, *scaler)
+	scalers, err := ScalersToQoveryRequest(p.Scalers)
+	if err != nil {
+		return qovery.AutoscalingPolicyRequest{}, err
 	}
 
 	keda := qovery.NewKedaAutoscalingRequest(qovery.AUTOSCALINGMODE_KEDA, scalers)
@@ -61,8 +38,62 @@ func FromQoveryResponse(res *qovery.AutoscalingPolicyResponse) (*AutoscalingPoli
 
 	keda := res.KedaAutoscalingResponse
 
-	scalers := make([]Scaler, 0, len(keda.Scalers))
-	for _, s := range keda.Scalers {
+	scalers, err := ScalersFromQoveryResponse(keda.Scalers)
+	if err != nil {
+		return nil, err
+	}
+
+	pollingInterval := keda.PollingIntervalSeconds
+	cooldownPeriod := keda.CooldownPeriodSeconds
+
+	return &AutoscalingPolicy{
+		PollingIntervalSeconds:       &pollingInterval,
+		CooldownPeriodSeconds:        &cooldownPeriod,
+		InitialCooldownPeriodSeconds: keda.InitialCooldownPeriodSeconds.Get(),
+		IdleReplicaCount:             keda.IdleReplicaCount.Get(),
+		AdvancedYAML:                 keda.AdvancedYaml.Get(),
+		Scalers:                      scalers,
+	}, nil
+}
+
+// ScalersToQoveryRequest converts the domain scalers into the API request model,
+// shared by the autoscaling policy of a service and the KEDA schedule of a job.
+func ScalersToQoveryRequest(scalers []Scaler) ([]qovery.KedaScalerRequest, error) {
+	requests := make([]qovery.KedaScalerRequest, 0, len(scalers))
+	for _, s := range scalers {
+		scaler := qovery.NewKedaScalerRequest(s.ScalerType, qovery.KedaScalerRole(s.Role))
+		scaler.Enabled = &s.Enabled
+		if s.ID != "" {
+			scaler.Id = &s.ID
+		}
+
+		switch {
+		case s.Config.ConfigJSON != "":
+			var configJSON map[string]any
+			if err := json.Unmarshal([]byte(s.Config.ConfigJSON), &configJSON); err != nil {
+				return nil, errors.Wrap(err, "failed to parse scaler config_json")
+			}
+			scaler.ConfigJson = configJSON
+		case s.Config.ConfigYAML != "":
+			scaler.ConfigYaml = &s.Config.ConfigYAML
+		}
+
+		if s.TriggerAuth != nil {
+			triggerAuth := qovery.NewKedaTriggerAuthenticationRequest(s.TriggerAuth.Name)
+			triggerAuth.ConfigYaml = s.TriggerAuth.ConfigYAML
+			scaler.TriggerAuthentication = triggerAuth
+		}
+
+		requests = append(requests, *scaler)
+	}
+	return requests, nil
+}
+
+// ScalersFromQoveryResponse converts the API scalers into the domain model,
+// keeping the scaler id and dropping the other response-only fields.
+func ScalersFromQoveryResponse(responses []qovery.KedaScalerResponse) ([]Scaler, error) {
+	scalers := make([]Scaler, 0, len(responses))
+	for _, s := range responses {
 		config := Config{}
 		if len(s.ConfigJson) > 0 {
 			configJSON, err := json.Marshal(s.ConfigJson)
@@ -91,16 +122,5 @@ func FromQoveryResponse(res *qovery.AutoscalingPolicyResponse) (*AutoscalingPoli
 			TriggerAuth: triggerAuth,
 		})
 	}
-
-	pollingInterval := keda.PollingIntervalSeconds
-	cooldownPeriod := keda.CooldownPeriodSeconds
-
-	return &AutoscalingPolicy{
-		PollingIntervalSeconds:       &pollingInterval,
-		CooldownPeriodSeconds:        &cooldownPeriod,
-		InitialCooldownPeriodSeconds: keda.InitialCooldownPeriodSeconds.Get(),
-		IdleReplicaCount:             keda.IdleReplicaCount.Get(),
-		AdvancedYAML:                 keda.AdvancedYaml.Get(),
-		Scalers:                      scalers,
-	}, nil
+	return scalers, nil
 }

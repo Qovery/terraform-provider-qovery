@@ -78,7 +78,7 @@ const (
 		"It adds to the CPU and memory autoscaling of `min_running_instances` and `max_running_instances`, and allows `min_running_instances = 0`."
 	autoscalingPollingIntervalDescription  = "Seconds between two polls of the scalers."
 	autoscalingCooldownPeriodDescription   = "Seconds to wait after the last trigger before scaling down."
-	autoscalingScalersDescription          = "KEDA scalers that drive the autoscaling. Set at least one."
+	autoscalingScalersDescription          = "KEDA scalers that drive the autoscaling."
 	autoscalingInitialCooldownDescription  = "Seconds to wait after the service is created before it can scale to 0 (KEDA `initialCooldownPeriod`). Unset leaves KEDA's default of 0."
 	autoscalingIdleReplicaCountDescription = "Instances to keep while no scaler is active (KEDA `idleReplicaCount`). Only `0` is supported, and it must be less than `min_running_instances`: the service then scales to 0 when idle instead of to its minimum. Unset disables the idle state."
 	autoscalingAdvancedYAMLDescription     = "KEDA ScaledObject `advanced` field, as YAML, e.g. `horizontalPodAutoscalerConfig.behavior` to tune how fast the service scales up and down. " +
@@ -87,11 +87,16 @@ const (
 	autoscalingScalerTypeDescription        = "Type of the KEDA scaler, for example `cpu`, `memory`, `prometheus` or `cron`."
 	autoscalingScalerEnabledDescription     = "Whether the scaler is enabled."
 	autoscalingScalerRoleDescription        = "Role of the scaler: `PRIMARY` or `SAFETY`."
-	autoscalingScalerConfigJSONDescription  = "Scaler `metadata` only, as an object of string values, e.g. `{\"query\": \"...\", \"threshold\": \"10\"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`. Conflicts with `config_yaml`."
-	autoscalingScalerConfigYAMLDescription  = "Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`. Conflicts with `config_json`."
+	autoscalingScalerConfigJSONDescription  = "Scaler `metadata` only, as an object of string values, e.g. `{\"query\": \"...\", \"threshold\": \"10\"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`."
+	autoscalingScalerConfigYAMLDescription  = "Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`."
 	autoscalingTriggerAuthDescription       = "KEDA TriggerAuthentication of the scaler."
 	autoscalingTriggerAuthNameDescription   = "Name of the trigger authentication."
 	autoscalingTriggerAuthConfigDescription = "Configuration of the trigger authentication, as YAML."
+	// The notes below complete the resource descriptions only: they state what the plan
+	// requires, which a data source does not check.
+	kedaScalersRequirementNote   = " Set at least one, and enable at least one."
+	kedaScalerConfigJSONConflict = " Conflicts with `config_yaml`."
+	kedaScalerConfigYAMLConflict = " Conflicts with `config_json`."
 	// autoscalingTriggerAuthNameIgnoredNote completes the resource description:
 	// the API ignores the name sent, see triggerAuthNames.
 	autoscalingTriggerAuthNameIgnoredNote = " Qovery ignores this value and generates the name of the KEDA TriggerAuthentication, " +
@@ -150,64 +155,7 @@ func autoscalingResourceSchema() schema.SingleNestedAttribute {
 					stringvalidator.RegexMatches(regexp.MustCompile(`\S`), "must not be blank"),
 				},
 			},
-			"scalers": schema.ListNestedAttribute{
-				MarkdownDescription: autoscalingScalersDescription,
-				Required:            true,
-				Validators: []validator.List{
-					validators.ScalerConfigExactlyOneValidator{},
-				},
-				PlanModifiers: []planmodifier.List{
-					scalerIDsFromStateModifier{},
-				},
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{
-							MarkdownDescription: autoscalingScalerIDDescription,
-							Computed:            true,
-						},
-						"scaler_type": schema.StringAttribute{
-							MarkdownDescription: autoscalingScalerTypeDescription,
-							Required:            true,
-						},
-						"enabled": schema.BoolAttribute{
-							MarkdownDescription: descriptions.NewBoolDefaultDescription(autoscalingScalerEnabledDescription, true),
-							Optional:            true,
-							Computed:            true,
-							Default:             booldefault.StaticBool(true),
-						},
-						"role": schema.StringAttribute{
-							MarkdownDescription: autoscalingScalerRoleDescription,
-							Required:            true,
-							Validators: []validator.String{
-								validators.NewStringEnumValidator([]string{string(autoscaling.RolePrimary), string(autoscaling.RoleSafety)}),
-							},
-						},
-						"config_json": schema.StringAttribute{
-							MarkdownDescription: autoscalingScalerConfigJSONDescription,
-							Optional:            true,
-							CustomType:          jsontypes.NormalizedType{},
-						},
-						"config_yaml": schema.StringAttribute{
-							MarkdownDescription: autoscalingScalerConfigYAMLDescription,
-							Optional:            true,
-						},
-						"trigger_authentication": schema.SingleNestedAttribute{
-							MarkdownDescription: autoscalingTriggerAuthDescription,
-							Optional:            true,
-							Attributes: map[string]schema.Attribute{
-								"name": schema.StringAttribute{
-									MarkdownDescription: autoscalingTriggerAuthNameDescription + autoscalingTriggerAuthNameIgnoredNote,
-									Required:            true,
-								},
-								"config_yaml": schema.StringAttribute{
-									MarkdownDescription: autoscalingTriggerAuthConfigDescription,
-									Optional:            true,
-								},
-							},
-						},
-					},
-				},
-			},
+			"scalers": kedaScalersResourceSchema(autoscalingScalersDescription),
 		},
 	}
 }
@@ -241,49 +189,119 @@ func autoscalingDataSourceSchema() dsschema.SingleNestedAttribute {
 				MarkdownDescription: autoscalingAdvancedYAMLDescription,
 				Computed:            true,
 			},
-			"scalers": dsschema.ListNestedAttribute{
-				MarkdownDescription: autoscalingScalersDescription,
-				Computed:            true,
-				NestedObject: dsschema.NestedAttributeObject{
+			"scalers": kedaScalersDataSourceSchema(autoscalingScalersDescription),
+		},
+	}
+}
+
+// kedaScalersResourceSchema returns the resource schema attribute for a list of
+// KEDA scalers, shared by the `autoscaling` block of the application and
+// container resources and the KEDA schedule of the job resource.
+func kedaScalersResourceSchema(description string) schema.ListNestedAttribute {
+	return schema.ListNestedAttribute{
+		MarkdownDescription: description + kedaScalersRequirementNote,
+		Required:            true,
+		Validators: []validator.List{
+			validators.ScalerConfigExactlyOneValidator{},
+		},
+		PlanModifiers: []planmodifier.List{
+			scalerIDsFromStateModifier{},
+		},
+		NestedObject: schema.NestedAttributeObject{
+			Attributes: map[string]schema.Attribute{
+				"id": schema.StringAttribute{
+					MarkdownDescription: autoscalingScalerIDDescription,
+					Computed:            true,
+				},
+				"scaler_type": schema.StringAttribute{
+					MarkdownDescription: autoscalingScalerTypeDescription,
+					Required:            true,
+				},
+				"enabled": schema.BoolAttribute{
+					MarkdownDescription: descriptions.NewBoolDefaultDescription(autoscalingScalerEnabledDescription, true),
+					Optional:            true,
+					Computed:            true,
+					Default:             booldefault.StaticBool(true),
+				},
+				"role": schema.StringAttribute{
+					MarkdownDescription: autoscalingScalerRoleDescription,
+					Required:            true,
+					Validators: []validator.String{
+						validators.NewStringEnumValidator([]string{string(autoscaling.RolePrimary), string(autoscaling.RoleSafety)}),
+					},
+				},
+				"config_json": schema.StringAttribute{
+					MarkdownDescription: autoscalingScalerConfigJSONDescription + kedaScalerConfigJSONConflict,
+					Optional:            true,
+					CustomType:          jsontypes.NormalizedType{},
+				},
+				"config_yaml": schema.StringAttribute{
+					MarkdownDescription: autoscalingScalerConfigYAMLDescription + kedaScalerConfigYAMLConflict,
+					Optional:            true,
+				},
+				"trigger_authentication": schema.SingleNestedAttribute{
+					MarkdownDescription: autoscalingTriggerAuthDescription,
+					Optional:            true,
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							MarkdownDescription: autoscalingTriggerAuthNameDescription + autoscalingTriggerAuthNameIgnoredNote,
+							Required:            true,
+						},
+						"config_yaml": schema.StringAttribute{
+							MarkdownDescription: autoscalingTriggerAuthConfigDescription,
+							Optional:            true,
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// kedaScalersDataSourceSchema returns the (fully computed) data source schema
+// attribute mirroring kedaScalersResourceSchema.
+func kedaScalersDataSourceSchema(description string) dsschema.ListNestedAttribute {
+	return dsschema.ListNestedAttribute{
+		MarkdownDescription: description,
+		Computed:            true,
+		NestedObject: dsschema.NestedAttributeObject{
+			Attributes: map[string]dsschema.Attribute{
+				"id": dsschema.StringAttribute{
+					MarkdownDescription: autoscalingScalerIDDescription,
+					Computed:            true,
+				},
+				"scaler_type": dsschema.StringAttribute{
+					MarkdownDescription: autoscalingScalerTypeDescription,
+					Computed:            true,
+				},
+				"enabled": dsschema.BoolAttribute{
+					MarkdownDescription: autoscalingScalerEnabledDescription,
+					Computed:            true,
+				},
+				"role": dsschema.StringAttribute{
+					MarkdownDescription: autoscalingScalerRoleDescription,
+					Computed:            true,
+				},
+				"config_json": dsschema.StringAttribute{
+					MarkdownDescription: autoscalingScalerConfigJSONDescription,
+					Computed:            true,
+					CustomType:          jsontypes.NormalizedType{},
+				},
+				"config_yaml": dsschema.StringAttribute{
+					MarkdownDescription: autoscalingScalerConfigYAMLDescription,
+					Computed:            true,
+				},
+				"trigger_authentication": dsschema.SingleNestedAttribute{
+					MarkdownDescription: autoscalingTriggerAuthDescription,
+					Computed:            true,
 					Attributes: map[string]dsschema.Attribute{
-						"id": dsschema.StringAttribute{
-							MarkdownDescription: autoscalingScalerIDDescription,
+						"name": dsschema.StringAttribute{
+							MarkdownDescription: autoscalingTriggerAuthNameDescription,
 							Computed:            true,
-						},
-						"scaler_type": dsschema.StringAttribute{
-							MarkdownDescription: autoscalingScalerTypeDescription,
-							Computed:            true,
-						},
-						"enabled": dsschema.BoolAttribute{
-							MarkdownDescription: autoscalingScalerEnabledDescription,
-							Computed:            true,
-						},
-						"role": dsschema.StringAttribute{
-							MarkdownDescription: autoscalingScalerRoleDescription,
-							Computed:            true,
-						},
-						"config_json": dsschema.StringAttribute{
-							MarkdownDescription: autoscalingScalerConfigJSONDescription,
-							Computed:            true,
-							CustomType:          jsontypes.NormalizedType{},
 						},
 						"config_yaml": dsschema.StringAttribute{
-							MarkdownDescription: autoscalingScalerConfigYAMLDescription,
+							MarkdownDescription: autoscalingTriggerAuthConfigDescription,
 							Computed:            true,
-						},
-						"trigger_authentication": dsschema.SingleNestedAttribute{
-							MarkdownDescription: autoscalingTriggerAuthDescription,
-							Computed:            true,
-							Attributes: map[string]dsschema.Attribute{
-								"name": dsschema.StringAttribute{
-									MarkdownDescription: autoscalingTriggerAuthNameDescription,
-									Computed:            true,
-								},
-								"config_yaml": dsschema.StringAttribute{
-									MarkdownDescription: autoscalingTriggerAuthConfigDescription,
-									Computed:            true,
-								},
-							},
 						},
 					},
 				},
@@ -391,13 +409,30 @@ func fromAutoscaling(p *autoscaling.AutoscalingPolicy, prior types.Object) types
 		return types.ObjectNull(autoscalingAttrTypes())
 	}
 
-	triggerAuthAttrTypes := autoscalingTriggerAuthAttrTypes()
-	scalerAttrTypes := autoscalingScalerAttrTypes()
 	var priorScalers []autoscaling.Scaler
 	if priorPolicy := toQoveryAutoscaling(prior); priorPolicy != nil {
 		priorScalers = priorPolicy.Scalers
 	}
-	actual := orderScalersLikePrior(p.Scalers, priorScalers)
+	scalers := scalersToList(p.Scalers, priorScalers)
+
+	return types.ObjectValueMust(autoscalingAttrTypes(), map[string]attr.Value{
+		"polling_interval_seconds":        FromInt32Pointer(p.PollingIntervalSeconds),
+		"cooldown_period_seconds":         FromInt32Pointer(p.CooldownPeriodSeconds),
+		"initial_cooldown_period_seconds": FromInt32Pointer(p.InitialCooldownPeriodSeconds),
+		"idle_replica_count":              FromInt32Pointer(p.IdleReplicaCount),
+		"advanced_yaml":                   FromStringPointer(p.AdvancedYAML),
+		"scalers":                         scalers,
+	})
+}
+
+// scalersToList converts the domain scalers into a Terraform `scalers` list.
+// priorScalers are the scalers of the value the list replaces: they supply the
+// order of the scalers, see orderScalersLikePrior, and the trigger
+// authentication names, see triggerAuthNames.
+func scalersToList(scalers []autoscaling.Scaler, priorScalers []autoscaling.Scaler) types.List {
+	triggerAuthAttrTypes := autoscalingTriggerAuthAttrTypes()
+	scalerAttrTypes := autoscalingScalerAttrTypes()
+	actual := orderScalersLikePrior(scalers, priorScalers)
 	names := triggerAuthNames(actual, priorScalers)
 
 	scalerElems := make([]attr.Value, 0, len(actual))
@@ -436,16 +471,7 @@ func fromAutoscaling(p *autoscaling.AutoscalingPolicy, prior types.Object) types
 		}))
 	}
 
-	scalers := types.ListValueMust(types.ObjectType{AttrTypes: scalerAttrTypes}, scalerElems)
-
-	return types.ObjectValueMust(autoscalingAttrTypes(), map[string]attr.Value{
-		"polling_interval_seconds":        FromInt32Pointer(p.PollingIntervalSeconds),
-		"cooldown_period_seconds":         FromInt32Pointer(p.CooldownPeriodSeconds),
-		"initial_cooldown_period_seconds": FromInt32Pointer(p.InitialCooldownPeriodSeconds),
-		"idle_replica_count":              FromInt32Pointer(p.IdleReplicaCount),
-		"advanced_yaml":                   FromStringPointer(p.AdvancedYAML),
-		"scalers":                         scalers,
-	})
+	return types.ListValueMust(types.ObjectType{AttrTypes: scalerAttrTypes}, scalerElems)
 }
 
 // autoscalingAttributesAddedInV2 are the autoscaling attributes that schema

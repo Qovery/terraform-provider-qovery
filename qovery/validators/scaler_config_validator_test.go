@@ -46,6 +46,17 @@ func makeScalerObjectEnabled(configJSON, configYAML *string, enabled *bool) type
 	return obj
 }
 
+// makeScalerObjectWith builds an enabled scaler from configuration values that can be unknown,
+// as when they are built from a resource not created yet.
+func makeScalerObjectWith(configJSON, configYAML types.String) types.Object {
+	obj, _ := types.ObjectValue(scalerObjectType, map[string]attr.Value{
+		"config_json": configJSON,
+		"config_yaml": configYAML,
+		"enabled":     types.BoolNull(),
+	})
+	return obj
+}
+
 func TestScalerConfigExactlyOneValidator(t *testing.T) {
 	t.Parallel()
 
@@ -98,6 +109,28 @@ func TestScalerConfigExactlyOneValidator(t *testing.T) {
 			TestName: "one_valid_one_invalid_errors",
 			ConfigValue: types.ListValueMust(elemType, []attr.Value{
 				makeScalerObject(new(`{"a":1}`), nil),
+				makeScalerObject(nil, nil),
+			}),
+			ExpectError: true,
+		},
+		{
+			TestName: "unknown_json_only_ok",
+			ConfigValue: types.ListValueMust(elemType, []attr.Value{
+				makeScalerObjectWith(types.StringUnknown(), types.StringNull()),
+			}),
+			ExpectError: false,
+		},
+		{
+			TestName: "unknown_yaml_only_ok",
+			ConfigValue: types.ListValueMust(elemType, []attr.Value{
+				makeScalerObjectWith(types.StringNull(), types.StringUnknown()),
+			}),
+			ExpectError: false,
+		},
+		{
+			TestName: "unknown_json_next_to_a_scaler_without_configuration_errors",
+			ConfigValue: types.ListValueMust(elemType, []attr.Value{
+				makeScalerObjectWith(types.StringUnknown(), types.StringNull()),
 				makeScalerObject(nil, nil),
 			}),
 			ExpectError: true,

@@ -37,6 +37,11 @@ func TestJobBuildSettings(t *testing.T) {
 			Expected: buildSettings,
 		},
 		{
+			TestName: "keda_job",
+			Response: &qovery.JobResponse{KedaJobResponse: &qovery.KedaJobResponse{BuildSettings: buildSettings}},
+			Expected: buildSettings,
+		},
+		{
 			TestName: "response_without_build_settings",
 			Response: &qovery.JobResponse{CronJobResponse: &qovery.CronJobResponse{}},
 			Expected: nil,

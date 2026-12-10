@@ -396,15 +396,15 @@ Read-Only:
 - `idle_replica_count` (Number) Instances to keep while no scaler is active (KEDA `idleReplicaCount`). Only `0` is supported, and it must be less than `min_running_instances`: the service then scales to 0 when idle instead of to its minimum. Unset disables the idle state.
 - `initial_cooldown_period_seconds` (Number) Seconds to wait after the service is created before it can scale to 0 (KEDA `initialCooldownPeriod`). Unset leaves KEDA's default of 0.
 - `polling_interval_seconds` (Number) Seconds between two polls of the scalers.
-- `scalers` (Attributes List) KEDA scalers that drive the autoscaling. Set at least one. (see [below for nested schema](#nestedatt--autoscaling--scalers))
+- `scalers` (Attributes List) KEDA scalers that drive the autoscaling. (see [below for nested schema](#nestedatt--autoscaling--scalers))
 
 <a id="nestedatt--autoscaling--scalers"></a>
 ### Nested Schema for `autoscaling.scalers`
 
 Read-Only:
 
-- `config_json` (String) Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`. Conflicts with `config_yaml`.
-- `config_yaml` (String) Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`. Conflicts with `config_json`.
+- `config_json` (String) Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`.
+- `config_yaml` (String) Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`.
 - `enabled` (Boolean) Whether the scaler is enabled.
 - `id` (String) Id of the scaler.
 - `role` (String) Role of the scaler: `PRIMARY` or `SAFETY`.

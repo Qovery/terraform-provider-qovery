@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/qovery/qovery-client-go"
 
+	"github.com/qovery/terraform-provider-qovery/internal/domain/autoscaling"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/docker"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/execution_command"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/git_repository"
@@ -42,13 +43,15 @@ type AggregateJobResponse struct {
 	JobType             string
 	ScheduleCron        *qovery.CronJobResponseAllOfSchedule
 	ScheduleLifecycle   *qovery.LifecycleJobResponseAllOfSchedule
+	ScheduleKeda        *qovery.JobKedaScheduleResponse
 	AnnotationsGroupIds []string
 	LabelsGroupIds      []string
 }
 
 func getAggregateJobResponse(jobResponse *qovery.JobResponse) AggregateJobResponse {
 	source := job.SourceResponse{}
-	if jobResponse.CronJobResponse != nil {
+	switch {
+	case jobResponse.CronJobResponse != nil:
 		if jobResponse.CronJobResponse.Source.ContainerSourceResponseOneOf != nil {
 			source.Image = &jobResponse.CronJobResponse.Source.ContainerSourceResponseOneOf.Image
 		} else if jobResponse.CronJobResponse.Source.BaseJobResponseAllOfSourceOneOf != nil {
@@ -90,7 +93,7 @@ func getAggregateJobResponse(jobResponse *qovery.JobResponse) AggregateJobRespon
 			AnnotationsGroupIds: annotations,
 			LabelsGroupIds:      labels,
 		}
-	} else {
+	case jobResponse.LifecycleJobResponse != nil:
 		if jobResponse.LifecycleJobResponse.Source.ContainerSourceResponseOneOf != nil {
 			source.Image = &jobResponse.LifecycleJobResponse.Source.ContainerSourceResponseOneOf.Image
 		} else if jobResponse.LifecycleJobResponse.Source.BaseJobResponseAllOfSourceOneOf != nil {
@@ -132,7 +135,50 @@ func getAggregateJobResponse(jobResponse *qovery.JobResponse) AggregateJobRespon
 			AnnotationsGroupIds: annotations,
 			LabelsGroupIds:      labels,
 		}
+	case jobResponse.KedaJobResponse != nil:
+		if jobResponse.KedaJobResponse.Source.ContainerSourceResponseOneOf != nil {
+			source.Image = &jobResponse.KedaJobResponse.Source.ContainerSourceResponseOneOf.Image
+		} else if jobResponse.KedaJobResponse.Source.BaseJobResponseAllOfSourceOneOf != nil {
+			source.Docker = &jobResponse.KedaJobResponse.Source.BaseJobResponseAllOfSourceOneOf.Docker
+		}
+
+		annotations := make([]string, 0, len(jobResponse.KedaJobResponse.AnnotationsGroups))
+		for _, v := range jobResponse.KedaJobResponse.AnnotationsGroups {
+			annotations = append(annotations, v.Id)
+		}
+
+		labels := make([]string, 0, len(jobResponse.KedaJobResponse.LabelsGroups))
+		for _, v := range jobResponse.KedaJobResponse.LabelsGroups {
+			labels = append(labels, v.Id)
+		}
+
+		return AggregateJobResponse{
+			Id:                  jobResponse.KedaJobResponse.Id,
+			EnvironmentId:       jobResponse.KedaJobResponse.Environment.Id,
+			CreatedAt:           jobResponse.KedaJobResponse.CreatedAt,
+			UpdatedAt:           jobResponse.KedaJobResponse.UpdatedAt,
+			MaximumCpu:          jobResponse.KedaJobResponse.MaximumCpu,
+			MaximumMemory:       jobResponse.KedaJobResponse.MaximumMemory,
+			Name:                jobResponse.KedaJobResponse.Name,
+			Description:         jobResponse.KedaJobResponse.Description,
+			IconUri:             jobResponse.KedaJobResponse.IconUri,
+			Cpu:                 jobResponse.KedaJobResponse.Cpu,
+			Memory:              jobResponse.KedaJobResponse.Memory,
+			EphemeralStorage:    jobResponse.KedaJobResponse.EphemeralStorageInGib,
+			MaxNbRestart:        jobResponse.KedaJobResponse.MaxNbRestart,
+			MaxDurationSeconds:  jobResponse.KedaJobResponse.MaxDurationSeconds,
+			AutoPreview:         jobResponse.KedaJobResponse.AutoPreview,
+			Port:                jobResponse.KedaJobResponse.Port,
+			Source:              source,
+			Healthchecks:        jobResponse.KedaJobResponse.Healthchecks,
+			AutoDeploy:          jobResponse.KedaJobResponse.AutoDeploy,
+			ScheduleKeda:        jobResponse.KedaJobResponse.Schedule.Keda,
+			AnnotationsGroupIds: annotations,
+			LabelsGroupIds:      labels,
+		}
 	}
+
+	return AggregateJobResponse{Source: source}
 }
 
 // newDomainJobFromQovery converts a Qovery API JobResponse into the domain model job.Job.
@@ -223,12 +269,36 @@ func newDomainJobFromQovery(jobResponse *qovery.JobResponse, deploymentStageID s
 		}
 	}
 
+	var keda *job.NewJobScheduleKedaParams = nil
+	if j.ScheduleKeda != nil {
+		scalers, err := autoscaling.ScalersFromQoveryResponse(j.ScheduleKeda.Scalers)
+		if err != nil {
+			return nil, err
+		}
+		pollingInterval := j.ScheduleKeda.PollingIntervalSeconds
+		keda = &job.NewJobScheduleKedaParams{
+			Command: execution_command.NewExecutionCommandParams{
+				Entrypoint: j.ScheduleKeda.Entrypoint.Get(),
+				Arguments:  j.ScheduleKeda.Arguments,
+			},
+			PollingIntervalSeconds:     &pollingInterval,
+			MaxReplicaCount:            j.ScheduleKeda.MaxReplicaCount,
+			MinReplicaCount:            j.ScheduleKeda.MinReplicaCount.Get(),
+			SuccessfulJobsHistoryLimit: j.ScheduleKeda.SuccessfulJobsHistoryLimit.Get(),
+			FailedJobsHistoryLimit:     j.ScheduleKeda.FailedJobsHistoryLimit.Get(),
+			ScalingStrategy:            j.ScheduleKeda.ScalingStrategy.Get(),
+			MultipleScalersCalculation: j.ScheduleKeda.MultipleScalersCalculation.Get(),
+			Scalers:                    scalers,
+		}
+	}
+
 	jobSchedule := job.NewJobScheduleParams{
 		OnStart:       onStart,
 		OnStop:        onStop,
 		OnDelete:      onDelete,
 		LifecycleType: lifecycleType,
 		CronJob:       cronJob,
+		Keda:          keda,
 	}
 
 	maxNbRestart := job.DefaultMaxNbRestart
@@ -336,6 +406,24 @@ func newQoveryJobRequestFromDomain(request job.UpsertRepositoryRequest, cronTime
 		}
 	}
 
+	var scheduleKeda *qovery.JobKedaScheduleRequest = nil
+	if k := request.Schedule.Keda; k != nil {
+		scalers, err := autoscaling.ScalersToQoveryRequest(k.Scalers)
+		if err != nil {
+			return nil, errors.Wrap(err, job.ErrInvalidJobUpsertRequest.Error())
+		}
+		scheduleKeda = qovery.NewJobKedaScheduleRequest(k.MaxReplicaCount, scalers)
+		scheduleKeda.Arguments = k.Command.Arguments
+		scheduleKeda.Entrypoint = *qovery.NewNullableString(k.Command.Entrypoint)
+		scheduleKeda.PollingIntervalSeconds = k.PollingIntervalSeconds
+		// Sent as an explicit null when unset: q-core then leaves KEDA's default, so removing one resets it.
+		scheduleKeda.MinReplicaCount = *qovery.NewNullableInt32(k.MinReplicaCount)
+		scheduleKeda.SuccessfulJobsHistoryLimit = *qovery.NewNullableInt32(k.SuccessfulJobsHistoryLimit)
+		scheduleKeda.FailedJobsHistoryLimit = *qovery.NewNullableInt32(k.FailedJobsHistoryLimit)
+		scheduleKeda.ScalingStrategy = *qovery.NewNullableKedaJobScalingStrategy(k.ScalingStrategy)
+		scheduleKeda.MultipleScalersCalculation = *qovery.NewNullableKedaMultipleScalersCalculation(k.MultipleScalersCalculation)
+	}
+
 	annotationsGroups, err := NewQoveryServiceAnnotationsGroupRequestFromDomain(request.AnnotationsGroupIds)
 	if err != nil {
 		return nil, errors.Wrap(err, container.ErrInvalidUpsertRequest.Error())
@@ -366,6 +454,7 @@ func newQoveryJobRequestFromDomain(request job.UpsertRepositoryRequest, cronTime
 			OnDelete:      scheduleOnDelete,
 			LifecycleType: request.Schedule.LifecycleType,
 			Cronjob:       scheduleCron,
+			Keda:          scheduleKeda,
 		},
 		AutoDeploy:        request.AutoDeploy,
 		Healthchecks:      request.Healthchecks,

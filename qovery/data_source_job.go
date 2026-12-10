@@ -202,6 +202,7 @@ func (d jobDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, res
 							},
 						},
 					},
+					"keda": jobKedaDataSourceSchema(),
 				},
 			},
 			"source": schema.SingleNestedAttribute{
@@ -630,7 +631,7 @@ func (d jobDataSource) Read(ctx context.Context, req datasource.ReadRequest, res
 
 // dataSourceJobSchedulePrior is the schedule a data source passes as the prior of
 // JobScheduleFromDomainJobSchedule: every entrypoint is "", so an empty API entrypoint reads as
-// "". The arguments stay unset, as without a prior.
+// "". The arguments and the KEDA scalers stay unset, as without a prior.
 func dataSourceJobSchedulePrior() *JobSchedule {
 	command := func() ExecutionCommand { return ExecutionCommand{Entrypoint: types.StringValue("")} }
 	onStart, onStop, onDelete := command(), command(), command()
@@ -639,5 +640,6 @@ func dataSourceJobSchedulePrior() *JobSchedule {
 		OnStop:   &onStop,
 		OnDelete: &onDelete,
 		CronJob:  &JobScheduleCron{Command: command()},
+		Keda:     &JobScheduleKeda{Command: command(), Scalers: types.ListNull(types.ObjectType{AttrTypes: autoscalingScalerAttrTypes()})},
 	}
 }
