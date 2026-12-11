@@ -14,6 +14,23 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-11
+
+### Added
+
+- `qovery_job` can run a job with KEDA through `schedule.keda`: KEDA polls the `scalers` and
+  starts one job per pending event, up to `max_replica_count` at the same time. It also sets
+  the polling interval, the minimum number of jobs, the history limits, the scaling strategy and
+  how several scalers combine. It requires KEDA on the cluster and cannot be combined with
+  `cronjob`, `lifecycle_type`, `on_start`, `on_stop` or `on_delete`. The `qovery_job` data
+  source reports it. Reading a job run by KEDA no longer fails. (#695)
+
+### Fixed
+
+- The plan no longer rejects a scaler of `autoscaling` whose `config_json` or `config_yaml` is
+  built from a resource not created yet: the check that it sets exactly one of them waits for
+  the value. (#695)
+
 ## [1.16.0] - 2026-12-09
 
 ### Added
@@ -74,12 +91,6 @@ explained in the matching upgrade guide.
 
 ### Added
 
-- `qovery_job` can run a job with KEDA through `schedule.keda`: KEDA polls the `scalers` and
-  starts one job per pending event, up to `max_replica_count` at the same time. It also sets
-  the polling interval, the minimum number of jobs, the history limits, the scaling strategy and
-  how several scalers combine. It requires KEDA on the cluster and cannot be combined with
-  `cronjob`, `lifecycle_type`, `on_start`, `on_stop` or `on_delete`. The `qovery_job` data
-  source reports it. Reading a job run by KEDA no longer fails. (#695)
 - `qovery_organization_member` takes `role_ids`, a set of 1 to 10 roles, so a member can hold
   several roles. Set exactly one of `role_id` and `role_ids`: the plan rejects both and neither.
   A pending invitation carries a single role, so the plan rejects several roles in `role_ids`
@@ -91,12 +102,6 @@ explained in the matching upgrade guide.
 - `qovery_organization_member.role_id` is now optional, as `role_ids` can replace it. Existing
   configurations plan no change. With `role_id`, roles added to the member outside Terraform
   are not reported: use `role_ids` to track them. (QOV-2659, #687)
-
-### Fixed
-
-- The plan no longer rejects a scaler of `autoscaling` whose `config_json` or `config_yaml` is
-  built from a resource not created yet: the check that it sets exactly one of them waits for
-  the value. (#695)
 
 ## [1.12.0] - 2026-12-02
 
@@ -796,7 +801,8 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.13.1...v1.14.0
