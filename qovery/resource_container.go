@@ -206,14 +206,14 @@ func (r containerResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 							},
 						},
 						"size": schema.Int64Attribute{
-							MarkdownDescription: descriptions.NewInt64MinDescription(storages.Size, applicationStorageSizeMin, nil),
+							MarkdownDescription: descriptions.NewInt64MinDescription(storages.Size+storageSizeGrowOnlyNote, applicationStorageSizeMin, nil),
 							Required:            true,
 							Validators: []validator.Int64{
 								validators.Int64MinValidator{Min: applicationStorageSizeMin},
 							},
 						},
 						"mount_point": schema.StringAttribute{
-							MarkdownDescription: storages.MountPoint,
+							MarkdownDescription: storages.MountPoint + storageMountPointReplacesNote,
 							Required:            true,
 						},
 					},

@@ -48,6 +48,9 @@ explained in the matching upgrade guide.
 
 - Applying `qovery_application` or `qovery_container` no longer resets to `/` a port path set
   in the Qovery Console or the API. (QOV-2571)
+- `qovery_container`: changing a storage size no longer re-creates the disk. The update keeps the
+  storage of the same `mount_point`, as `qovery_application` does; changing the `mount_point`
+  still replaces the disk. (QOV-2791)
 
 ## [1.14.0] - 2026-12-08
 
