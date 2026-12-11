@@ -98,9 +98,11 @@ func TestPortNameDefault(t *testing.T) {
 
 var (
 	testCronjobAttrTypes  = map[string]attr.Type{"schedule": types.StringType}
+	testKedaAttrTypes     = map[string]attr.Type{"max_replica_count": types.Int64Type}
 	testOnStartAttrTypes  = map[string]attr.Type{"entrypoint": types.StringType}
 	testScheduleAttrTypes = map[string]attr.Type{
 		"cronjob":        types.ObjectType{AttrTypes: testCronjobAttrTypes},
+		"keda":           types.ObjectType{AttrTypes: testKedaAttrTypes},
 		"on_start":       types.ObjectType{AttrTypes: testOnStartAttrTypes},
 		"lifecycle_type": types.StringType,
 	}
@@ -115,6 +117,9 @@ func testJobScheduleSchema() schema.Schema {
 				"cronjob": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{
 					"schedule": schema.StringAttribute{Required: true},
 				}},
+				"keda": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{
+					"max_replica_count": schema.Int64Attribute{Required: true},
+				}},
 				"on_start": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{
 					"entrypoint": schema.StringAttribute{Optional: true},
 				}},
@@ -124,14 +129,22 @@ func testJobScheduleSchema() schema.Schema {
 	}}
 }
 
-// testJobSchedulePlan returns a job plan whose schedule is a cron job (cron), a lifecycle job
-// (lifecycle) or unknown (neither).
+// testJobSchedulePlan returns a job plan whose schedule is a cron job (cron), a KEDA job (keda),
+// a lifecycle job (lifecycle) or unknown (neither).
 func testJobSchedulePlan(t *testing.T, kind string) tfsdk.Plan {
 	cronjob := types.ObjectNull(testCronjobAttrTypes)
+	keda := types.ObjectNull(testKedaAttrTypes)
 	onStart := types.ObjectNull(testOnStartAttrTypes)
 	switch kind {
 	case "cron":
 		cronjob = types.ObjectValueMust(testCronjobAttrTypes, map[string]attr.Value{"schedule": types.StringValue("*/5 * * * *")})
+	case "keda":
+		keda = types.ObjectValueMust(testKedaAttrTypes, map[string]attr.Value{"max_replica_count": types.Int64Value(5)})
+	case "keda_with_unknown_cronjob":
+		keda = types.ObjectValueMust(testKedaAttrTypes, map[string]attr.Value{"max_replica_count": types.Int64Value(5)})
+		cronjob = types.ObjectUnknown(testCronjobAttrTypes)
+	case "unknown_keda":
+		keda = types.ObjectUnknown(testKedaAttrTypes)
 	case "lifecycle":
 		onStart = types.ObjectValueMust(testOnStartAttrTypes, map[string]attr.Value{"entrypoint": types.StringNull()})
 	case "unknown_cronjob":
@@ -144,6 +157,7 @@ func testJobSchedulePlan(t *testing.T, kind string) tfsdk.Plan {
 	return newTestPlan(t, testJobScheduleSchema(), map[string]attr.Value{
 		"schedule": types.ObjectValueMust(testScheduleAttrTypes, map[string]attr.Value{
 			"cronjob":        cronjob,
+			"keda":           keda,
 			"on_start":       onStart,
 			"lifecycle_type": types.StringUnknown(),
 		}),
@@ -165,6 +179,9 @@ func TestJobIconUriDefault(t *testing.T) {
 		{TestName: "lifecycle_job_plans_the_lifecycle_icon", Config: types.StringNull(), Schedule: "lifecycle", PlanValue: types.StringValue("app://qovery-console/set-in-console"), ExpectValue: types.StringValue(jobLifecycleIconURIDefault)},
 		{TestName: "unknown_schedule_plans_unknown", Config: types.StringNull(), Schedule: "unknown", PlanValue: types.StringNull(), ExpectValue: types.StringUnknown()},
 		{TestName: "unknown_cronjob_plans_unknown", Config: types.StringNull(), Schedule: "unknown_cronjob", PlanValue: types.StringNull(), ExpectValue: types.StringUnknown()},
+		{TestName: "keda_job_plans_the_cron_icon", Config: types.StringNull(), Schedule: "keda", PlanValue: types.StringUnknown(), ExpectValue: types.StringValue(jobCronIconURIDefault)},
+		{TestName: "keda_job_with_unknown_cronjob_plans_the_cron_icon", Config: types.StringNull(), Schedule: "keda_with_unknown_cronjob", PlanValue: types.StringUnknown(), ExpectValue: types.StringValue(jobCronIconURIDefault)},
+		{TestName: "unknown_keda_plans_unknown", Config: types.StringNull(), Schedule: "unknown_keda", PlanValue: types.StringNull(), ExpectValue: types.StringUnknown()},
 	}
 
 	for _, tc := range testCases {
@@ -199,6 +216,8 @@ func TestJobLifecycleTypeDefault(t *testing.T) {
 		{TestName: "lifecycle_job_plans_generic", Config: types.StringNull(), Schedule: "lifecycle", PlanValue: types.StringUnknown(), ExpectValue: types.StringValue(jobLifecycleTypeDefault)},
 		{TestName: "lifecycle_job_resets_a_console_type", Config: types.StringNull(), Schedule: "lifecycle", PlanValue: types.StringValue("CLOUDFORMATION"), ExpectValue: types.StringValue(jobLifecycleTypeDefault)},
 		{TestName: "cron_job_plans_null", Config: types.StringNull(), Schedule: "cron", PlanValue: types.StringUnknown(), ExpectValue: types.StringNull()},
+		{TestName: "keda_job_plans_null", Config: types.StringNull(), Schedule: "keda", PlanValue: types.StringUnknown(), ExpectValue: types.StringNull()},
+		{TestName: "unknown_keda_plans_unknown", Config: types.StringNull(), Schedule: "unknown_keda", PlanValue: types.StringNull(), ExpectValue: types.StringUnknown()},
 		{TestName: "unknown_cronjob_plans_unknown", Config: types.StringNull(), Schedule: "unknown_cronjob", PlanValue: types.StringNull(), ExpectValue: types.StringUnknown()},
 	}
 

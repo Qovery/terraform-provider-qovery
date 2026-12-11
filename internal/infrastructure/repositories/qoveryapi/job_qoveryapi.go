@@ -48,12 +48,7 @@ func (c jobQoveryAPI) Create(ctx context.Context, environmentID string, request 
 		return nil, apierrors.NewCreateAPIError(apierrors.APIResourceJob, request.Name, resp, err)
 	}
 
-	var newJobId string
-	if newJob.CronJobResponse != nil {
-		newJobId = newJob.CronJobResponse.Id
-	} else {
-		newJobId = newJob.LifecycleJobResponse.Id
-	}
+	newJobId := jobID(newJob)
 
 	// The job exists in Qovery from here on. partial carries what is already known about
 	// it, so that a failure in any of the calls below still reaches the Terraform state.
@@ -206,6 +201,21 @@ func (c jobQoveryAPI) Delete(ctx context.Context, jobID string) error {
 	return nil
 }
 
+func jobID(j *qovery.JobResponse) string {
+	switch {
+	case j == nil:
+		return ""
+	case j.CronJobResponse != nil:
+		return j.CronJobResponse.Id
+	case j.LifecycleJobResponse != nil:
+		return j.LifecycleJobResponse.Id
+	case j.KedaJobResponse != nil:
+		return j.KedaJobResponse.Id
+	default:
+		return ""
+	}
+}
+
 func jobEnvironmentID(j *qovery.JobResponse) string {
 	switch {
 	case j == nil:
@@ -214,6 +224,8 @@ func jobEnvironmentID(j *qovery.JobResponse) string {
 		return j.CronJobResponse.Environment.Id
 	case j.LifecycleJobResponse != nil:
 		return j.LifecycleJobResponse.Environment.Id
+	case j.KedaJobResponse != nil:
+		return j.KedaJobResponse.Environment.Id
 	default:
 		return ""
 	}
@@ -227,6 +239,8 @@ func jobBuildSettings(j *qovery.JobResponse) *qovery.BuildSettings {
 		return j.CronJobResponse.BuildSettings
 	case j.LifecycleJobResponse != nil:
 		return j.LifecycleJobResponse.BuildSettings
+	case j.KedaJobResponse != nil:
+		return j.KedaJobResponse.BuildSettings
 	default:
 		return nil
 	}
@@ -248,6 +262,8 @@ func identityOnlyJob(j *qovery.JobResponse, requestedEnvironmentID string) *job.
 		id, environment, name = j.CronJobResponse.Id, j.CronJobResponse.Environment.Id, j.CronJobResponse.Name
 	case j.LifecycleJobResponse != nil:
 		id, environment, name = j.LifecycleJobResponse.Id, j.LifecycleJobResponse.Environment.Id, j.LifecycleJobResponse.Name
+	case j.KedaJobResponse != nil:
+		id, environment, name = j.KedaJobResponse.Id, j.KedaJobResponse.Environment.Id, j.KedaJobResponse.Name
 	default:
 		return nil
 	}

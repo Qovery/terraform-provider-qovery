@@ -51,6 +51,8 @@ type ClientEnum interface {
 		helm.Protocol |
 		qovery.OrganizationAnnotationsGroupScopeEnum |
 		qovery.JobLifecycleTypeEnum |
+		qovery.KedaJobScalingStrategy |
+		qovery.KedaMultipleScalersCalculation |
 		terraformservice.TerraformAction
 }
 

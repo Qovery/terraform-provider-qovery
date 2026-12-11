@@ -62,11 +62,11 @@ func PortNameDefault() planmodifier.String {
 }
 
 // jobIconUriDefaultModifier plans q-core's default job icon, which depends on whether the job is
-// a cron job or a lifecycle job.
+// a cron or KEDA job, or a lifecycle job.
 type jobIconUriDefaultModifier struct{}
 
 func (m jobIconUriDefaultModifier) Description(_ context.Context) string {
-	return fmt.Sprintf("When the icon is omitted, plans the Qovery default: %s for a cron job, %s for a lifecycle job.", jobCronIconURIDefault, jobLifecycleIconURIDefault)
+	return fmt.Sprintf("When the icon is omitted, plans the Qovery default: %s for a cron or KEDA job, %s for a lifecycle job.", jobCronIconURIDefault, jobLifecycleIconURIDefault)
 }
 
 func (m jobIconUriDefaultModifier) MarkdownDescription(ctx context.Context) string {
@@ -78,14 +78,14 @@ func (m jobIconUriDefaultModifier) PlanModifyString(ctx context.Context, req pla
 		return
 	}
 
-	isCron, known, diags := plannedJobScheduleIsCron(ctx, req.Plan, path.Root("schedule"))
+	isLifecycle, known, diags := plannedJobScheduleIsLifecycle(ctx, req.Plan, path.Root("schedule"))
 	resp.Diagnostics.Append(diags...)
 	switch {
 	case diags.HasError():
 		return
 	case !known:
 		resp.PlanValue = types.StringUnknown()
-	case isCron:
+	case !isLifecycle:
 		resp.PlanValue = types.StringValue(jobCronIconURIDefault)
 	default:
 		resp.PlanValue = types.StringValue(jobLifecycleIconURIDefault)
@@ -98,11 +98,11 @@ func JobIconUriDefault() planmodifier.String {
 }
 
 // jobLifecycleTypeDefaultModifier plans the lifecycle type q-core stores when it is omitted:
-// GENERIC for a lifecycle job, none for a cron job (JobScheduleRequest.toDomain).
+// GENERIC for a lifecycle job, none for a cron or KEDA job (JobScheduleRequest.toDomain).
 type jobLifecycleTypeDefaultModifier struct{}
 
 func (m jobLifecycleTypeDefaultModifier) Description(_ context.Context) string {
-	return fmt.Sprintf("When the lifecycle type is omitted, plans %s for a lifecycle job and null for a cron job.", jobLifecycleTypeDefault)
+	return fmt.Sprintf("When the lifecycle type is omitted, plans %s for a lifecycle job and null for a cron or KEDA job.", jobLifecycleTypeDefault)
 }
 
 func (m jobLifecycleTypeDefaultModifier) MarkdownDescription(ctx context.Context) string {
@@ -114,14 +114,14 @@ func (m jobLifecycleTypeDefaultModifier) PlanModifyString(ctx context.Context, r
 		return
 	}
 
-	isCron, known, diags := plannedJobScheduleIsCron(ctx, req.Plan, req.Path.ParentPath())
+	isLifecycle, known, diags := plannedJobScheduleIsLifecycle(ctx, req.Plan, req.Path.ParentPath())
 	resp.Diagnostics.Append(diags...)
 	switch {
 	case diags.HasError():
 		return
 	case !known:
 		resp.PlanValue = types.StringUnknown()
-	case isCron:
+	case !isLifecycle:
 		resp.PlanValue = types.StringNull()
 	default:
 		resp.PlanValue = types.StringValue(jobLifecycleTypeDefault)
@@ -133,20 +133,28 @@ func JobLifecycleTypeDefault() planmodifier.String {
 	return jobLifecycleTypeDefaultModifier{}
 }
 
-// plannedJobScheduleIsCron reports whether the job schedule planned at schedulePath is a cron
-// job. q-core treats any schedule with a cronjob as a cron job and every other one as a
-// lifecycle job. known is false while the plan cannot tell yet.
-func plannedJobScheduleIsCron(ctx context.Context, plan tfsdk.Plan, schedulePath path.Path) (isCron bool, known bool, diags diag.Diagnostics) {
+// plannedJobScheduleIsLifecycle reports whether the job schedule planned at schedulePath is a
+// lifecycle job. q-core treats any schedule with a keda or a cronjob as a KEDA or cron job and
+// every other one as a lifecycle job. known is false while the plan cannot tell yet.
+func plannedJobScheduleIsLifecycle(ctx context.Context, plan tfsdk.Plan, schedulePath path.Path) (isLifecycle bool, known bool, diags diag.Diagnostics) {
 	var schedule types.Object
 	diags = plan.GetAttribute(ctx, schedulePath, &schedule)
 	if diags.HasError() || schedule.IsNull() || schedule.IsUnknown() {
 		return false, false, diags
 	}
-	cronjob, ok := schedule.Attributes()["cronjob"]
-	if !ok || cronjob.IsUnknown() {
-		return false, false, diags
+	allKnown := true
+	for _, name := range []string{"cronjob", "keda"} {
+		v, ok := schedule.Attributes()[name]
+		switch {
+		case !ok:
+			continue
+		case v.IsUnknown():
+			allKnown = false
+		case !v.IsNull():
+			return false, true, diags
+		}
 	}
-	return !cronjob.IsNull(), true, diags
+	return allKnown, allKnown, diags
 }
 
 // customDomainsBoolDefaultsModifier plans false for the listed bool attributes of every custom

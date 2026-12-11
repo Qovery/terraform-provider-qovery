@@ -12,9 +12,10 @@ var (
 	ErrInvalidJobScheduleOnStopParam           = errors.New("invalid `on stop` param")
 	ErrInvalidJobScheduleOnDeleteParam         = errors.New("invalid `on delete` param")
 	ErrInvalidJobScheduleCronParam             = errors.New("invalid `cron job` param")
-	ErrInvalidJobLifecycleType                 = errors.New("invalid `cron job` lifecycle type cannot be set for cron schedule")
-	ErrInvalidJobScheduleMissingRequiredParams = errors.New("invalid job schedule: at least one of `OnStart`, `OnStop`, `OnDelete` or `CronJob` should be set")
-	ErrInvalidJobScheduleWrongScheduleParams   = errors.New("invalid job schedule: either `CronJob` OR at least one of `OnStart`, `OnStop`, `OnDelete` or should be set")
+	ErrInvalidJobScheduleKedaParam             = errors.New("invalid `keda` param")
+	ErrInvalidJobLifecycleType                 = errors.New("invalid job schedule: lifecycle type cannot be set for a cron or keda schedule")
+	ErrInvalidJobScheduleMissingRequiredParams = errors.New("invalid job schedule: at least one of `OnStart`, `OnStop`, `OnDelete`, `CronJob` or `Keda` should be set")
+	ErrInvalidJobScheduleWrongScheduleParams   = errors.New("invalid job schedule: set either `CronJob`, `Keda`, or at least one of `OnStart`, `OnStop` and `OnDelete`")
 )
 
 type JobSchedule struct {
@@ -23,16 +24,29 @@ type JobSchedule struct {
 	OnDelete      *execution_command.ExecutionCommand
 	LifecycleType *qovery.JobLifecycleTypeEnum
 	CronJob       *JobScheduleCron
+	Keda          *JobScheduleKeda
+}
+
+// scheduleKinds returns how many of the cron, keda and lifecycle schedules are set.
+func scheduleKinds(isCron, isKeda, isLifecycle bool) int {
+	kinds := 0
+	for _, set := range []bool{isCron, isKeda, isLifecycle} {
+		if set {
+			kinds++
+		}
+	}
+	return kinds
 }
 
 func (s JobSchedule) Validate() error {
-	// Either CronJob OR at least one of OnStart, OnStop, OnDelete
-	if s.CronJob != nil && (s.OnStart != nil || s.OnStop != nil || s.OnDelete != nil) {
-		return ErrInvalidJobScheduleWrongScheduleParams
-	}
-
-	if s.OnStart == nil && s.OnStop == nil && s.OnDelete == nil && s.CronJob == nil {
+	// Exactly one of CronJob, Keda, or at least one of OnStart, OnStop, OnDelete
+	isLifecycle := s.OnStart != nil || s.OnStop != nil || s.OnDelete != nil
+	switch scheduleKinds(s.CronJob != nil, s.Keda != nil, isLifecycle) {
+	case 0:
 		return ErrInvalidJobScheduleMissingRequiredParams
+	case 1:
+	default:
+		return ErrInvalidJobScheduleWrongScheduleParams
 	}
 
 	if s.OnStart != nil {
@@ -63,6 +77,16 @@ func (s JobSchedule) Validate() error {
 		}
 	}
 
+	if s.Keda != nil {
+		if err := s.Keda.Validate(); err != nil {
+			return errors.Wrap(err, ErrInvalidJobScheduleKedaParam.Error())
+		}
+
+		if s.LifecycleType != nil {
+			return ErrInvalidJobLifecycleType
+		}
+	}
+
 	return nil
 }
 
@@ -72,6 +96,7 @@ type NewJobScheduleParams struct {
 	OnDelete      *execution_command.NewExecutionCommandParams
 	LifecycleType *qovery.JobLifecycleTypeEnum
 	CronJob       *NewJobScheduleCronParams
+	Keda          *NewJobScheduleKedaParams
 }
 
 func NewJobSchedule(params NewJobScheduleParams) (*JobSchedule, error) {
@@ -113,12 +138,21 @@ func NewJobSchedule(params NewJobScheduleParams) (*JobSchedule, error) {
 		}
 	}
 
+	var keda *JobScheduleKeda = nil
+	if params.Keda != nil {
+		keda, err = NewJobScheduleKeda(*params.Keda)
+		if err != nil {
+			return nil, errors.Wrap(err, ErrInvalidJobScheduleKedaParam.Error())
+		}
+	}
+
 	newSchedule := &JobSchedule{
 		OnStart:       onStart,
 		OnStop:        onStop,
 		OnDelete:      onDelete,
 		LifecycleType: params.LifecycleType,
 		CronJob:       cronJob,
+		Keda:          keda,
 	}
 
 	if err := newSchedule.Validate(); err != nil {

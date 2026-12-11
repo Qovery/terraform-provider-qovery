@@ -46,18 +46,18 @@ const (
 
 // Schedule and source of qovery_job.
 const (
-	jobScheduleDescription        = "Schedule of the job: a cron schedule, or the environment events that run it."
-	jobScheduleWriteNote          = " Set either `cronjob`, or at least one of `on_start`, `on_stop` and `on_delete`."
+	jobScheduleDescription        = "Schedule of the job: a cron schedule, KEDA scalers, or the environment events that run it."
+	jobScheduleWriteNote          = " Set either `cronjob`, `keda`, or at least one of `on_start`, `on_stop` and `on_delete`."
 	jobOnStartDescription         = "Command the lifecycle job runs when the environment starts."
 	jobOnStopDescription          = "Command the lifecycle job runs when the environment stops."
 	jobOnDeleteDescription        = "Command the lifecycle job runs when the environment is deleted."
-	jobLifecycleTypeDescription   = "Type of the lifecycle job. A cron job has none."
+	jobLifecycleTypeDescription   = "Type of the lifecycle job. A cron or KEDA job has none."
 	jobLifecycleTypeWriteNote     = " It can only be set at creation: changing it fails at plan time."
-	jobLifecycleTypeDefaultNote   = "\n\t- Default: `" + jobLifecycleTypeDefault + "` for a lifecycle job, none for a cron job."
+	jobLifecycleTypeDefaultNote   = "\n\t- Default: `" + jobLifecycleTypeDefault + "` for a lifecycle job, none for a cron or KEDA job."
 	jobCronJobDescription         = "Cron job settings: the job runs `command` on `schedule`."
 	jobCronJobScheduleDescription = "Cron expression of the schedule, for example `*/5 * * * *` for every 5 minutes."
 	jobCronJobCommandDescription  = "Command the cron job runs."
-	jobIconURIDefaultNote         = "\n\t- Default: `" + jobCronIconURIDefault + "` for a cron job, `" + jobLifecycleIconURIDefault + "` for a lifecycle job."
+	jobIconURIDefaultNote         = "\n\t- Default: `" + jobCronIconURIDefault + "` for a cron or KEDA job, `" + jobLifecycleIconURIDefault + "` for a lifecycle job."
 
 	jobSourceDescription              = "Source of the job image: an image from a container registry, or a Dockerfile to build."
 	jobSourceWriteNote                = " Set exactly one of `image` and `docker`."

@@ -32,6 +32,55 @@ resource "qovery_job" "my_job" {
 
   healthchecks = {}
 }
+
+# A job run by KEDA: KEDA polls the queue and starts one job per pending message,
+# up to 10 at the same time. The cluster must have KEDA enabled.
+resource "qovery_job" "my_keda_job" {
+  environment_id = qovery_environment.my_environment.id
+  name           = "my-keda-job"
+
+  schedule = {
+    keda = {
+      command = {
+        entrypoint = "/bin/sh"
+        arguments  = ["-c", "./consume-one-message.sh"]
+      }
+      max_replica_count = 10
+      scaling_strategy  = "ACCURATE"
+      scalers = [
+        {
+          scaler_type = "rabbitmq"
+          role        = "PRIMARY"
+          config_yaml = <<-YAML
+            metadata:
+              queueName: orders
+              mode: QueueLength
+              value: "1"
+          YAML
+          trigger_authentication = {
+            name        = "rabbitmq-auth"
+            config_yaml = <<-YAML
+              secretTargetRef:
+                - parameter: host
+                  name: rabbitmq
+                  key: url
+            YAML
+          }
+        }
+      ]
+    }
+  }
+
+  source = {
+    image = {
+      registry_id = qovery_container_registry.my_container_registry.id
+      name        = "my-worker"
+      tag         = "1.0.0"
+    }
+  }
+
+  healthchecks = {}
+}
 ```
 
 You can find complete examples within these repositories:
@@ -45,7 +94,7 @@ You can find complete examples within these repositories:
 - `environment_id` (String) ID of the environment. Changing it recreates the job.
 - `healthchecks` (Attributes) Readiness, liveness and startup probes of the service. `healthchecks = {}` sets none; production workloads should set at least a readiness or a liveness probe. (see [below for nested schema](#nestedatt--healthchecks))
 - `name` (String) Name of the job.
-- `schedule` (Attributes) Schedule of the job: a cron schedule, or the environment events that run it. Set either `cronjob`, or at least one of `on_start`, `on_stop` and `on_delete`. (see [below for nested schema](#nestedatt--schedule))
+- `schedule` (Attributes) Schedule of the job: a cron schedule, KEDA scalers, or the environment events that run it. Set either `cronjob`, `keda`, or at least one of `on_start`, `on_stop` and `on_delete`. (see [below for nested schema](#nestedatt--schedule))
 
 ### Optional
 
@@ -70,7 +119,7 @@ You can find complete examples within these repositories:
 - `external_secret_files` (Attributes Set) External secret files of the job, read from an external secret manager and mounted as files. (see [below for nested schema](#nestedatt--external_secret_files))
 - `external_secrets` (Attributes Set) External secrets of the job, read from an external secret manager such as AWS Secrets Manager. (see [below for nested schema](#nestedatt--external_secrets))
 - `icon_uri` (String) Icon of the job in the Qovery Console.
-	- Default: `app://qovery-console/cron-job` for a cron job, `app://qovery-console/lifecycle-job` for a lifecycle job.
+	- Default: `app://qovery-console/cron-job` for a cron or KEDA job, `app://qovery-console/lifecycle-job` for a lifecycle job.
 - `is_skipped` (Boolean) Whether environment-wide deployments skip the service. It stays in its deployment stage.
 	- Default: `false`.
 - `labels_group_ids` (Set of String) IDs of the labels groups applied to the job's pods. Omitting it detaches every labels group.
@@ -319,9 +368,10 @@ Optional:
 Optional:
 
 - `cronjob` (Attributes) Cron job settings: the job runs `command` on `schedule`. (see [below for nested schema](#nestedatt--schedule--cronjob))
-- `lifecycle_type` (String) Type of the lifecycle job. A cron job has none. It can only be set at creation: changing it fails at plan time.
+- `keda` (Attributes) KEDA settings: KEDA polls `scalers` and starts one job per pending event, up to `max_replica_count` at the same time. It requires KEDA on the cluster. (see [below for nested schema](#nestedatt--schedule--keda))
+- `lifecycle_type` (String) Type of the lifecycle job. A cron or KEDA job has none. It can only be set at creation: changing it fails at plan time.
 	- Can be: `CLOUDFORMATION`, `GENERIC`, `TERRAFORM`.
-	- Default: `GENERIC` for a lifecycle job, none for a cron job.
+	- Default: `GENERIC` for a lifecycle job, none for a cron or KEDA job.
 - `on_delete` (Attributes) Command the lifecycle job runs when the environment is deleted. (see [below for nested schema](#nestedatt--schedule--on_delete))
 - `on_start` (Attributes) Command the lifecycle job runs when the environment starts. (see [below for nested schema](#nestedatt--schedule--on_start))
 - `on_stop` (Attributes) Command the lifecycle job runs when the environment stops. (see [below for nested schema](#nestedatt--schedule--on_stop))
@@ -341,6 +391,75 @@ Optional:
 
 - `arguments` (List of String) Arguments that replace the `CMD` of the image. Omitting it sets none.
 - `entrypoint` (String) Command that replaces the `ENTRYPOINT` of the image.
+
+
+
+<a id="nestedatt--schedule--keda"></a>
+### Nested Schema for `schedule.keda`
+
+Required:
+
+- `command` (Attributes) Command the KEDA job runs. (see [below for nested schema](#nestedatt--schedule--keda--command))
+- `max_replica_count` (Number) Maximum number of jobs running at the same time (KEDA `maxReplicaCount`).
+	- Must be: `>= 1`.
+- `scalers` (Attributes List) KEDA scalers whose pending events start the jobs. Set at least one, and enable at least one. (see [below for nested schema](#nestedatt--schedule--keda--scalers))
+
+Optional:
+
+- `failed_jobs_history_limit` (Number) Failed jobs kept (KEDA `failedJobsHistoryLimit`). Unset keeps 1.
+	- Must be: `>= 0`.
+- `min_replica_count` (Number) Jobs kept running even without pending events (KEDA `minReplicaCount`): the job must then wait for work instead of exiting, or KEDA restarts it at every poll. It must not exceed `max_replica_count`. Unset leaves KEDA's default of 0.
+	- Must be: `>= 0`.
+- `multiple_scalers_calculation` (String) How the pending events of several scalers combine (KEDA `scalingStrategy.multipleScalersCalculation`). Unset leaves KEDA's default, `MAX`.
+	- Can be: `AVG`, `MAX`, `MIN`, `SUM`.
+- `polling_interval_seconds` (Number) Seconds between two polls of the scalers (KEDA `pollingInterval`).
+	- Must be: `>= 1` and `<= 3600`.
+	- Default: `30`.
+- `scaling_strategy` (String) How pending events and running jobs give the number of jobs to start at each poll (KEDA `scalingStrategy.strategy`): `DEFAULT` starts the pending events minus the running jobs, `ACCURATE` suits scalers whose count excludes the events running jobs already took (e.g. locked queue messages), and `EAGER` fills every free slot up to `max_replica_count`. Unset leaves KEDA's default, `DEFAULT`.
+	- Can be: `ACCURATE`, `DEFAULT`, `EAGER`.
+- `successful_jobs_history_limit` (Number) Finished successful jobs kept (KEDA `successfulJobsHistoryLimit`). Unset keeps 1.
+	- Must be: `>= 0`.
+
+<a id="nestedatt--schedule--keda--command"></a>
+### Nested Schema for `schedule.keda.command`
+
+Optional:
+
+- `arguments` (List of String) Arguments that replace the `CMD` of the image. Omitting it sets none.
+- `entrypoint` (String) Command that replaces the `ENTRYPOINT` of the image.
+
+
+<a id="nestedatt--schedule--keda--scalers"></a>
+### Nested Schema for `schedule.keda.scalers`
+
+Required:
+
+- `role` (String) Role of the scaler: `PRIMARY` or `SAFETY`.
+- `scaler_type` (String) Type of the KEDA scaler, for example `cpu`, `memory`, `prometheus` or `cron`.
+
+Optional:
+
+- `config_json` (String) Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`. Conflicts with `config_yaml`.
+- `config_yaml` (String) Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`. Conflicts with `config_json`.
+- `enabled` (Boolean) Whether the scaler is enabled.
+	- Default: `true`.
+- `trigger_authentication` (Attributes) KEDA TriggerAuthentication of the scaler. (see [below for nested schema](#nestedatt--schedule--keda--scalers--trigger_authentication))
+
+Read-Only:
+
+- `id` (String) Id of the scaler.
+
+<a id="nestedatt--schedule--keda--scalers--trigger_authentication"></a>
+### Nested Schema for `schedule.keda.scalers.trigger_authentication`
+
+Required:
+
+- `name` (String) Name of the trigger authentication. Qovery ignores this value and generates the name of the KEDA TriggerAuthentication, so changing it has no effect on the service; the data source reports the generated name.
+
+Optional:
+
+- `config_yaml` (String) Configuration of the trigger authentication, as YAML.
+
 
 
 
