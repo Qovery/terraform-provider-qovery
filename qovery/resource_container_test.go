@@ -9,8 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/pkg/errors"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
@@ -1317,6 +1321,8 @@ func TestAcc_ContainerWithSecretFiles(t *testing.T) {
 func TestAcc_ContainerWithStorage(t *testing.T) {
 	t.Parallel()
 	testName := "container-with-storage"
+	sameStorageID := statecheck.CompareValue(compare.ValuesSame())
+	storageID := tfjsonpath.New("storage").AtSliceIndex(0).AtMapKey("id")
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -1426,6 +1432,7 @@ func TestAcc_ContainerWithStorage(t *testing.T) {
 						},
 					},
 				),
+				ConfigStateChecks: []statecheck.StateCheck{sameStorageID.AddStateValue("qovery_container.test", storageID)},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccQoveryProjectExists("qovery_project.test"),
 					testAccQoveryEnvironmentExists("qovery_environment.test"),
@@ -1454,6 +1461,29 @@ func TestAcc_ContainerWithStorage(t *testing.T) {
 					resource.TestCheckNoResourceAttr("qovery_container.test", "external_host"),
 					resource.TestMatchResourceAttr("qovery_container.test", "internal_host", regexp.MustCompile(`^app-z`)),
 				),
+			},
+			// Growing the storage updates the container in place and keeps the same storage
+			{
+				Config: testAccContainerDefaultConfigWithStorage(
+					testName,
+					[]serviceStorage{
+						{
+							Type:       "FAST_SSD",
+							Size:       2,
+							MountPoint: "/toto",
+						},
+					},
+				),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("qovery_container.test", plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{sameStorageID.AddStateValue("qovery_container.test", storageID)},
+				Check: resource.TestCheckTypeSetElemNestedAttrs("qovery_container.test", "storage.*", map[string]string{
+					"type":        "FAST_SSD",
+					"size":        "2",
+					"mount_point": "/toto",
+				}),
 			},
 			{
 				ResourceName:      "qovery_container.test",

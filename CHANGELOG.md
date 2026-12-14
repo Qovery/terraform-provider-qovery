@@ -14,6 +14,14 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-14
+
+### Fixed
+
+- `qovery_container`: changing a storage size no longer re-creates the disk. The update keeps the
+  storage of the same `mount_point`, as `qovery_application` does; changing the `mount_point`
+  still replaces the disk. (QOV-2791)
+
 ## [1.17.0] - 2026-12-11
 
 ### Added
@@ -801,7 +809,8 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.1...HEAD
+[1.17.1]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.14.0...v1.15.0
