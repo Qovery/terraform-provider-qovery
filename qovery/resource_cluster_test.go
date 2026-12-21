@@ -207,6 +207,37 @@ func TestAcc_ClusterAdvancedSettingsStringScalar(t *testing.T) {
 	})
 }
 
+// The network isolation keys round-trip through advanced_settings_json with the order of each
+// list kept. The last step restores disable_all_policies to false.
+func TestAcc_ClusterNetworkIsolationAdvancedSettings(t *testing.T) {
+	t.Parallel()
+	testName := "cluster-adv-settings-network-isolation"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryClusterDestroy("qovery_cluster.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccClusterKarpenterConfigWithNetworkIsolation(testName, true),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccQoveryClusterExists("qovery_cluster.test"),
+					resource.TestCheckResourceAttrSet("qovery_cluster.test", "advanced_settings_json"),
+				),
+			},
+			{
+				Config:             testAccClusterKarpenterConfigWithNetworkIsolation(testName, true),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			{
+				Config:           testAccClusterKarpenterConfigWithNetworkIsolation(testName, false),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+		},
+	})
+}
+
 func TestAcc_ClusterWithKeda(t *testing.T) {
 	t.Parallel()
 	testName := "cluster-with-keda"
@@ -738,6 +769,42 @@ resource "qovery_cluster" "test" {
   })
 }
 `, getTestAWSCredentialsID(), getTestOrganizationID(), generateTestName(testName))
+}
+
+func testAccClusterKarpenterConfigWithNetworkIsolation(testName string, disableAllPolicies bool) string {
+	return fmt.Sprintf(`
+resource "qovery_cluster" "test" {
+  credentials_id  = "%s"
+  organization_id = "%s"
+  name            = "%s"
+  cloud_provider  = "AWS"
+  region          = "eu-west-3"
+  kubernetes_mode = "MANAGED"
+  state           = "READY"
+
+  features = {
+    vpc_subnet = "10.0.0.0/16"
+    karpenter = {
+      disk_size_in_gib             = 50
+      default_service_architecture = "AMD64"
+      qovery_node_pools = {
+        requirements = [
+          { key = "InstanceSize",   operator = "In", values = ["small", "medium", "large"] },
+          { key = "InstanceFamily", operator = "In", values = ["t3a"] },
+          { key = "Arch",           operator = "In", values = ["AMD64"] },
+        ]
+      }
+    }
+  }
+
+  advanced_settings_json = jsonencode({
+    "network.isolation.new_environments_isolated" = false
+    "network.isolation.disable_all_policies"      = %t
+    "network.isolation.allowed_namespaces"        = ["monitoring", "tracing"]
+    "network.isolation.allowed_cidrs"             = ["198.51.100.0/24", "192.0.2.0/24"]
+  })
+}
+`, getTestAWSCredentialsID(), getTestOrganizationID(), generateTestName(testName), disableAllPolicies)
 }
 
 // testAccClusterKarpenterConfigWithInstanceType builds an AWS EKS+Karpenter cluster in
