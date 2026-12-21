@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -29,9 +30,24 @@ const networkIsolationDefaults = `{
 const networkIsolationConfig = `{
   "network.isolation.new_environments_isolated": true,
   "network.isolation.disable_all_policies": false,
-  "network.isolation.allowed_namespaces": ["monitoring", "tracing"],
+  "network.isolation.allowed_namespaces": ["tracing", "monitoring", "apm"],
   "network.isolation.allowed_cidrs": ["198.51.100.0/24", "192.0.2.0/24", "2001:db8::/32"]
 }`
+
+// requireUnsortedLists fails when a list of the fixture is in sorted order, since a provider that
+// sorts the lists would then pass the order checks.
+func requireUnsortedLists(t *testing.T, settings map[string]any) {
+	t.Helper()
+	for _, key := range []string{"network.isolation.allowed_namespaces", "network.isolation.allowed_cidrs"} {
+		raw, ok := settings[key].([]any)
+		require.True(t, ok, key)
+		values := make([]string, 0, len(raw))
+		for _, v := range raw {
+			values = append(values, v.(string))
+		}
+		require.False(t, slices.IsSorted(values), "%s must not be sorted: %v", key, values)
+	}
+}
 
 // clusterSettingsAPI serves the default and current cluster advanced settings, and keeps the
 // body of each PUT, answered with putStatus and putBody.
@@ -93,6 +109,7 @@ func decodeClusterSettings(t *testing.T, raw string) map[string]any {
 
 func TestClusterNetworkIsolationKeys_UpdateSendsTheListsInOrder(t *testing.T) {
 	t.Parallel()
+	requireUnsortedLists(t, decodeClusterSettings(t, networkIsolationConfig))
 
 	current := `{"loki.log_retention_in_week": 12, "network.isolation.new_environments_isolated": false, "network.isolation.disable_all_policies": false, "network.isolation.allowed_namespaces": [], "network.isolation.allowed_cidrs": []}`
 	api, svc := newClusterSettingsAPI(t, current, http.StatusOK, `{}`)
@@ -125,6 +142,7 @@ func TestClusterNetworkIsolationKeys_RemovedKeyKeepsItsValue(t *testing.T) {
 
 func TestClusterNetworkIsolationKeys_ReadRoundTripsInOrder(t *testing.T) {
 	t.Parallel()
+	requireUnsortedLists(t, decodeClusterSettings(t, networkIsolationConfig))
 
 	_, svc := newClusterSettingsAPI(t, networkIsolationConfig, http.StatusOK, `{}`)
 
