@@ -551,3 +551,41 @@ func TestEnvironmentIsolationOpenPortsResource_ImportRefusesAPreviewEnvironment(
 	assert.Equal(t, environment.ErrPreviewEnvironmentOpenPortsImport.Error(), resp.Diagnostics.Errors()[0].Detail())
 	assert.True(t, resp.State.Raw.IsNull(), "nothing is imported")
 }
+
+// Through the framework's server: a planned port that Qovery drops fails the create with a
+// diagnostic naming the entry, and the new state holds what Qovery kept.
+func TestEnvironmentIsolationOpenPortsResource_DroppedPortThroughTheFramework(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	kept := environment.IsolationOpenPort{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}
+	deleted := environment.IsolationOpenPort{ServiceID: uuid.NewString(), Port: 9090, Protocol: "TCP"}
+	env := openPortsEnvironment(t, []environment.IsolationOpenPort{kept})
+	dropped := pkgerrors.Wrap(environment.DroppedIsolationOpenPortsError{Ports: []environment.IsolationOpenPort{deleted}}, environment.ErrFailedToSetIsolationOpenPorts.Error())
+
+	server, err := providerserver.NewProtocol6WithError(openPortsTestProvider{service: &openPortsService{env: env, err: dropped}})()
+	require.NoError(t, err)
+	s := schemaFor(t, environmentIsolationOpenPortsResource{})
+	objectType := s.Type().TerraformType(ctx)
+	dynamic := func(v tftypes.Value) *tfprotov6.DynamicValue {
+		d, err := tfprotov6.NewDynamicValue(objectType, v)
+		require.NoError(t, err)
+		return &d
+	}
+	planned := openPortsValue(t, s, env.ID.String(), nil, []environment.IsolationOpenPort{kept, deleted})
+
+	resp, err := server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
+		TypeName:     "qovery_environment_isolation_open_ports",
+		PriorState:   dynamic(tftypes.NewValue(objectType, nil)),
+		PlannedState: dynamic(planned),
+		Config:       dynamic(planned),
+	})
+	require.NoError(t, err)
+	require.Len(t, resp.Diagnostics, 1)
+	assert.Contains(t, resp.Diagnostics[0].Detail, deleted.ServiceID)
+	assert.Contains(t, resp.Diagnostics[0].Detail, "Remove these entries from `ports`")
+	assert.NotContains(t, resp.Diagnostics[0].Summary+resp.Diagnostics[0].Detail, "inconsistent")
+
+	newState, err := resp.NewState.Unmarshal(objectType)
+	require.NoError(t, err)
+	assert.Equal(t, []environment.IsolationOpenPort{kept}, openPortsOf(t, tfsdk.State{Schema: s, Raw: newState}))
+}
