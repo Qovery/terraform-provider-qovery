@@ -6,7 +6,10 @@ import (
 	"github.com/pkg/errors"
 )
 
-var ErrFailedToGetNetworkIsolationStatus = errors.New("failed to get the network isolation status of the environment")
+var (
+	ErrFailedToGetNetworkIsolationStatus = errors.New("failed to get the network isolation status of the environment")
+	ErrEmptyNetworkIsolationStatus       = errors.New("Qovery answered with no network isolation status")
+)
 
 // NetworkIsolationStatus tells what an environment asks for in network isolation, and whether
 // Qovery applies it.

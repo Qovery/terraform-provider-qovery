@@ -123,6 +123,18 @@ func TestEnvironmentNetworkIsolationStatusService_GetFails(t *testing.T) {
 			Expected: []string{"403 Forbidden", "Access denied"},
 		},
 		{
+			TestName: "null_body",
+			Status:   http.StatusOK,
+			Body:     `null`,
+			Expected: []string{environment.ErrEmptyNetworkIsolationStatus.Error()},
+		},
+		{
+			TestName: "empty_body",
+			Status:   http.StatusOK,
+			Body:     ``,
+			Expected: []string{environment.ErrEmptyNetworkIsolationStatus.Error()},
+		},
+		{
 			TestName: "state_this_client_does_not_know",
 			Status:   http.StatusOK,
 			Body:     `{"isolated":true,"state":"PARTIALLY_APPLIED","reason":null}`,

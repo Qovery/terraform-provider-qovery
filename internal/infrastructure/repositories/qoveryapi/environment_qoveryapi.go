@@ -139,6 +139,10 @@ func (c environmentQoveryAPI) GetNetworkIsolationStatus(ctx context.Context, env
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, err)
 	}
+	// The client decodes a body of null, or no body, as a nil status without an error.
+	if status == nil {
+		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, environment.ErrEmptyNetworkIsolationStatus)
+	}
 
 	return newDomainNetworkIsolationStatusFromQovery(status), nil
 }
