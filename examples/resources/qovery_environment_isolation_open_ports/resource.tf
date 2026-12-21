@@ -4,7 +4,7 @@ resource "qovery_environment_isolation_open_ports" "my_open_ports" {
   # A port that isn't public, opened to callers outside the environment while it is isolated.
   ports = [
     {
-      service_id = qovery_container.my_container.id
+      service_id = qovery_container.my_git_container.id
       port       = 8080
       protocol   = "TCP"
     },

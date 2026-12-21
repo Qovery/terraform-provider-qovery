@@ -1,6 +1,6 @@
 # qovery_environment_isolation_open_ports (Resource)
 
-Manages the open ports of an environment as one list: Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open. For an agent that runs on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead: see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation).
+Manages the open ports of an environment as one list: declare one per environment, and destroying it clears the whole list. Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open; for an agent on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead (see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation)).
 
 
 ## Example
@@ -14,7 +14,7 @@ resource "qovery_environment_isolation_open_ports" "my_open_ports" {
   # A port that isn't public, opened to callers outside the environment while it is isolated.
   ports = [
     {
-      service_id = qovery_container.my_container.id
+      service_id = qovery_container.my_git_container.id
       port       = 8080
       protocol   = "TCP"
     },

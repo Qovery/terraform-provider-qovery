@@ -51,7 +51,7 @@ const (
 	environmentIsolationOpenPortPort         = "Port the service's pods listen on."
 	environmentIsolationOpenPortProtocol     = "Transport protocol of the port."
 
-	environmentIsolationOpenPortsResourceDescription = "Manages the open ports of an environment as one list: Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open. For an agent that runs on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead: see the [network isolation guide](" + networkIsolationGuideURL + ")."
+	environmentIsolationOpenPortsResourceDescription = "Manages the open ports of an environment as one list: declare one per environment, and destroying it clears the whole list. Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open; for an agent on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead (see the [network isolation guide](" + networkIsolationGuideURL + "))."
 	environmentIsolationOpenPortsIDDescription       = "ID of the environment, the same as `environment_id`."
 )
 
