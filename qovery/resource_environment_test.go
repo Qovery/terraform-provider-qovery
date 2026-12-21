@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/pkg/errors"
+	"github.com/qovery/qovery-client-go"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
 )
@@ -511,6 +512,101 @@ func TestAcc_EnvironmentOnDemandPreviewDefaultsToFalseOnCreate(t *testing.T) {
 	})
 }
 
+func TestAcc_EnvironmentIsolated(t *testing.T) {
+	t.Parallel()
+	testName := "environment-isolated"
+	var environmentID string
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccEnvironmentDefaultConfigWithIsolated(testName, "false"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccQoveryEnvironmentExists("qovery_environment.test"),
+					resource.TestCheckResourceAttr("qovery_environment.test", "isolated", "false"),
+					testAccCaptureResourceID("qovery_environment.test", &environmentID),
+				),
+			},
+			{
+				Config:           testAccEnvironmentDefaultConfigWithIsolated(testName, "true"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "isolated", "true"),
+			},
+			// Removing the attribute keeps the current value.
+			{
+				Config:           testAccEnvironmentDefaultConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "isolated", "true"),
+			},
+			// A change made outside Terraform shows on refresh, and the apply writes the config back.
+			{
+				PreConfig: func() {
+					if err := testAccSetEnvironmentIsolatedOutOfBand(environmentID, generateTestName(testName), false); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: testAccEnvironmentDefaultConfigWithIsolated(testName, "true"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("qovery_environment.test", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue("qovery_environment.test", tfjsonpath.New("isolated"), knownvalue.Bool(true)),
+					},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr("qovery_environment.test", "isolated", "true"),
+			},
+			{
+				ResourceName:      "qovery_environment.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:           testAccEnvironmentDefaultConfigWithIsolated(testName, "false"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttr("qovery_environment.test", "isolated", "false"),
+			},
+		},
+	})
+}
+
+// An environment created without isolated takes the cluster's network.isolation.new_environments_isolated.
+func TestAcc_EnvironmentIsolatedTakesTheClusterDefault(t *testing.T) {
+	t.Parallel()
+	testName := "environment-isolated-default"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+		Steps: []resource.TestStep{
+			{
+				Config:           testAccEnvironmentDefaultConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+				Check:            resource.TestCheckResourceAttrSet("qovery_environment.test", "isolated"),
+			},
+		},
+	})
+}
+
+// testAccSetEnvironmentIsolatedOutOfBand writes isolated through the API, the way the Qovery
+// Console does.
+func testAccSetEnvironmentIsolatedOutOfBand(environmentID string, name string, isolated bool) error {
+	if environmentID == "" {
+		return fmt.Errorf("environment id was not captured from state")
+	}
+	mode := qovery.CREATEENVIRONMENTMODEENUM_DEVELOPMENT
+	_, resp, err := qoveryAPIClient.EnvironmentMainCallsAPI.
+		EditEnvironment(context.Background(), environmentID).
+		EnvironmentEditRequest(qovery.EnvironmentEditRequest{Name: &name, Mode: &mode, Isolated: &isolated}).
+		Execute()
+	if err != nil || resp.StatusCode >= 400 {
+		return fmt.Errorf("failed to set isolated=%t out of band: %v", isolated, err)
+	}
+	return nil
+}
+
 // Asserts that changing project_id on an existing qovery_environment triggers
 // a destroy-and-recreate (new resource ID) rather than an in-place update.
 func TestAcc_EnvironmentProjectIDChangeForcesReplacement(t *testing.T) {
@@ -658,6 +754,20 @@ resource "qovery_environment" "test" {
   on_demand_preview = %s
 }
 `, testAccProjectDefaultConfig(testName), getTestClusterID(), generateTestName(testName), onDemandPreview,
+	)
+}
+
+func testAccEnvironmentDefaultConfigWithIsolated(testName string, isolated string) string {
+	return fmt.Sprintf(`
+%s
+
+resource "qovery_environment" "test" {
+  cluster_id = "%s"
+  project_id = qovery_project.test.id
+  name       = "%s"
+  isolated   = %s
+}
+`, testAccProjectDefaultConfig(testName), getTestClusterID(), generateTestName(testName), isolated,
 	)
 }
 

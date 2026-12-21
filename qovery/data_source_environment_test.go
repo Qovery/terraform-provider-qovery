@@ -27,6 +27,8 @@ func TestAcc_EnvironmentDataSource(t *testing.T) {
 					resource.TestCheckResourceAttr("data.qovery_environment.test", "cluster_id", getTestClusterID()),
 					resource.TestCheckResourceAttr("data.qovery_environment.test", "name", "tests"),
 					resource.TestCheckResourceAttr("data.qovery_environment.test", "mode", "DEVELOPMENT"),
+					resource.TestCheckResourceAttrSet("data.qovery_environment.test", "isolated"),
+					resource.TestCheckResourceAttrSet("data.qovery_environment.test", "isolation_open_ports.#"),
 					resource.TestCheckTypeSetElemNestedAttrs("data.qovery_environment.test", "environment_variables.*", map[string]string{
 						"key":   "MY_TERRAFORM_ENVIRONMENT_VARIABLE",
 						"value": "MY_TERRAFORM_ENVIRONMENT_VARIABLE_VALUE",

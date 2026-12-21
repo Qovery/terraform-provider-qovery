@@ -1,6 +1,6 @@
 # qovery_environment (Resource)
 
-Manages a Qovery environment: an isolated set of services of a project, deployed to one cluster.
+Manages a Qovery environment: a group of services of a project, deployed together to one cluster.
 
 
 ## Example
@@ -13,6 +13,10 @@ resource "qovery_environment" "my_environment" {
   cluster_id = qovery_cluster.my_cluster.id
   name       = "production"
   mode       = "PRODUCTION"
+
+  # Blocks new connections from the other environments of the cluster. Removing it keeps the
+  # current value: write false to turn isolation off.
+  isolated = true
 
   # Inherited by every service of the environment.
   environment_variables = [
@@ -76,6 +80,7 @@ You can find complete examples within these repositories:
 - `environment_variables` (Attributes Set) Environment variables of the environment. (see [below for nested schema](#nestedatt--environment_variables))
 - `external_secret_files` (Attributes Set) External secret files of the environment, read from an external secret manager and mounted as files. (see [below for nested schema](#nestedatt--external_secret_files))
 - `external_secrets` (Attributes Set) External secrets of the environment, read from an external secret manager such as AWS Secrets Manager. (see [below for nested schema](#nestedatt--external_secrets))
+- `isolated` (Boolean) Whether the environment asks for network isolation: Qovery blocks new incoming connections from other environments and leaves outgoing traffic untouched. It says what is asked, not what the cluster applies: see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation). When omitted on creation, it takes the cluster's `network.isolation.new_environments_isolated`. Removing it from the configuration keeps the current value: set `false` to turn isolation off.
 - `mode` (String) Mode of the environment.
 	- Can be: `DEVELOPMENT`, `PREVIEW`, `PRODUCTION`, `STAGING`.
 	- Default: `DEVELOPMENT`.

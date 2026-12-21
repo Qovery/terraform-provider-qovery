@@ -34,6 +34,8 @@ data "qovery_environment" "my_environment" {
 - `environment_variable_files` (Attributes Set) Environment variable files of the environment, each mounted as a file. (see [below for nested schema](#nestedatt--environment_variable_files))
 - `external_secret_files` (Attributes Set) External secret files of the environment, read from an external secret manager and mounted as files. (see [below for nested schema](#nestedatt--external_secret_files))
 - `external_secrets` (Attributes Set) External secrets of the environment, read from an external secret manager such as AWS Secrets Manager. (see [below for nested schema](#nestedatt--external_secrets))
+- `isolated` (Boolean) Whether the environment asks for network isolation: Qovery blocks new incoming connections from other environments and leaves outgoing traffic untouched. It says what is asked, not what the cluster applies: see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation).
+- `isolation_open_ports` (Attributes Set) Ports of the environment's services that take new connections from outside the environment while it is isolated. See the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation). (see [below for nested schema](#nestedatt--isolation_open_ports))
 - `name` (String) Name of the environment.
 - `on_demand_preview` (Boolean) Whether the preview environments of this environment start on request: when a pull request opens, Qovery comments the commands that start the preview instead of starting it. It has an effect only when a service of the environment has `auto_preview = true`.
 - `project_id` (String) ID of the project.
@@ -152,6 +154,16 @@ Read-Only:
 - `key` (String) Name of the external secret.
 - `reference` (String) Reference of the secret in the secret manager, such as its name or ARN.
 - `secret_manager_access_id` (String) ID of the cluster's secret manager access that reads the secret.
+
+
+<a id="nestedatt--isolation_open_ports"></a>
+### Nested Schema for `isolation_open_ports`
+
+Read-Only:
+
+- `port` (Number) Port the service's pods listen on.
+- `protocol` (String) Transport protocol of the port.
+- `service_id` (String) ID of a service of the environment.
 
 
 <a id="nestedatt--secret_files"></a>

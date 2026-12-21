@@ -25,6 +25,8 @@ type CreateRepositoryRequest struct {
 	Name      string `validate:"required"`
 	ClusterID *string
 	Mode      *Mode
+	// Isolated nil lets Qovery take the cluster's default for new environments.
+	Isolated *bool
 }
 
 // Validate returns an error to tell whether the CreateRepositoryRequest is valid or not.
@@ -45,6 +47,8 @@ func (r CreateRepositoryRequest) IsValid() bool {
 type UpdateRepositoryRequest struct {
 	Name *string
 	Mode *Mode
+	// Isolated nil keeps the value Qovery holds.
+	Isolated *bool
 }
 
 // Validate returns an error to tell whether the UpdateRepositoryRequest is valid or not.
