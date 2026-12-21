@@ -4,6 +4,10 @@ resource "qovery_environment" "my_environment" {
   name       = "production"
   mode       = "PRODUCTION"
 
+  # Blocks new connections from the other environments of the cluster. Removing it keeps the
+  # current value: write false to turn isolation off.
+  isolated = true
+
   # Inherited by every service of the environment.
   environment_variables = [
     {
