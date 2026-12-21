@@ -12,8 +12,9 @@ var (
 	ErrFailedToGetIsolationOpenPorts   = errors.New("failed to get the open ports of the environment")
 	ErrFailedToSetIsolationOpenPorts   = errors.New("failed to set the open ports of the environment")
 	ErrFailedToClearIsolationOpenPorts = errors.New("failed to clear the open ports of the environment")
-	// ErrPreviewEnvironmentOpenPorts is returned for a preview environment, which Qovery's API never edits.
-	ErrPreviewEnvironmentOpenPorts = errors.New("the open ports of a preview environment can't be managed, as Qovery's API doesn't edit preview environments: drop the resource with `terraform state rm`, which leaves the environment's ports as they are")
+	// Returned for a preview environment, which Qovery's API never edits.
+	ErrPreviewEnvironmentOpenPortsImport = errors.New("the open ports of a preview environment can't be imported, as Qovery's API doesn't edit preview environments")
+	ErrPreviewEnvironmentOpenPorts       = errors.New("the open ports of a preview environment can't be managed, as Qovery's API doesn't edit preview environments: drop the resource with `terraform state rm`, which leaves the environment's ports as they are")
 )
 
 // IsolationOpenPortsService handles the open ports of an environment as one list, apart from the

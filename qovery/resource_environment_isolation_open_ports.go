@@ -190,6 +190,16 @@ func (r environmentIsolationOpenPortsResource) Delete(ctx context.Context, req r
 
 // ImportState imports the open ports of an environment using the environment id.
 func (r environmentIsolationOpenPortsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	env, err := r.service.Get(ctx, req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Error on environment isolation open ports import", err.Error())
+		return
+	}
+	if env.Mode == environment.ModePreview {
+		resp.Diagnostics.AddError("Error on environment isolation open ports import", environment.ErrPreviewEnvironmentOpenPortsImport.Error())
+		return
+	}
+
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), req.ID)...)
 }

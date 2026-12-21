@@ -535,3 +535,19 @@ func TestEnvironmentIsolationOpenPortsResource_FailedUpdateKeepsThePriorPortsThr
 	require.NoError(t, err)
 	assert.True(t, newState.Equal(priorRaw), "the state keeps the prior ports")
 }
+
+func TestEnvironmentIsolationOpenPortsResource_ImportRefusesAPreviewEnvironment(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := openPortsEnvironment(t, nil)
+	env.Mode = environment.ModePreview
+	r := environmentIsolationOpenPortsResource{service: &openPortsService{env: env}}
+	s := schemaFor(t, r)
+
+	resp := &resource.ImportStateResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: env.ID.String()}, resp)
+
+	require.Len(t, resp.Diagnostics.Errors(), 1)
+	assert.Equal(t, environment.ErrPreviewEnvironmentOpenPortsImport.Error(), resp.Diagnostics.Errors()[0].Detail())
+	assert.True(t, resp.State.Raw.IsNull(), "nothing is imported")
+}
