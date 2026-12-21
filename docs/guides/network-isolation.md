@@ -71,7 +71,7 @@ resource "qovery_environment_isolation_open_ports" "production" {
 - Qovery checks the entries, such as their number and that each service belongs to the environment, and `terraform apply` fails with its message on a list it refuses.
 - When a listed service is deleted outside Terraform, Qovery leaves its entry out, and `terraform apply` fails with a message that names its `service_id`. Remove that entry from `ports`.
 - Pointing the resource at an environment created or replaced in the same apply can fail once with Terraform's "Provider produced inconsistent final plan" error. Nothing is written, and the next `terraform apply` replaces the resource.
-- A preview environment's list can't be managed, as Qovery refuses every edit of a preview environment. Remove the resource from the configuration, and from the state with `terraform state rm` if it was imported: its list can't be destroyed either.
+- A preview environment's list can't be managed, as Qovery refuses every edit of a preview environment: apply and destroy both fail. Drop the resource with `terraform state rm`, which leaves the environment's ports as they are.
 
 A change to the list takes effect at the environment's next deploy or restart, as for `isolated`. Open the ports in an apply before the one that turns isolation on, and list the ports resource in the `depends_on` of the environment's `qovery_deployment`, so the deploy starts once the list is written:
 

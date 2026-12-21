@@ -288,8 +288,8 @@ func TestEnvironmentIsolationOpenPortsService_PreviewEnvironmentSendsNothing(t *
 
 	err = svc.Clear(context.Background(), api.id)
 	require.ErrorIs(t, err, environment.ErrPreviewEnvironmentOpenPorts)
-	assert.Contains(t, err.Error(), "remove the resource from the configuration")
 	assert.Contains(t, err.Error(), "terraform state rm")
+	assert.NotContains(t, err.Error(), "configuration", "a destroy fails too: only terraform state rm works")
 
 	assert.Empty(t, api.puts)
 }
