@@ -25,8 +25,8 @@ var networkIsolationStatusCases = []struct {
 	State    qovery.EnvironmentNetworkIsolationStateEnum
 	Reason   *qovery.EnvironmentNetworkIsolationReasonEnum
 }{
-	{TestName: "applied_without_reason", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_APPLIED},
-	{TestName: "applied_base_policy_only", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_APPLIED, Reason: qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_BASE_POLICY_ONLY.Ptr()},
+	{TestName: "applied_reason_null", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_APPLIED},
+	{TestName: "applied_catalog_managed_base_policy_only", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_APPLIED, Reason: qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_BASE_POLICY_ONLY.Ptr()},
 	{TestName: "not_applied_isolation_off", Isolated: false, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_NOT_APPLIED, Reason: qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_ISOLATION_OFF.Ptr()},
 	{TestName: "not_applied_kill_switch_on", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_NOT_APPLIED, Reason: qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_KILL_SWITCH_ON.Ptr()},
 	{TestName: "pending_redeploy_kill_switch_on", Isolated: true, State: qovery.ENVIRONMENTNETWORKISOLATIONSTATEENUM_PENDING_REDEPLOY, Reason: qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_KILL_SWITCH_ON.Ptr()},

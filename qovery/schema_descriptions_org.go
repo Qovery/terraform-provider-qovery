@@ -57,7 +57,7 @@ const (
 	environmentNetworkIsolationStatusDescription         = "Reads whether Qovery applies an environment's network isolation now, and the reason for that state. Read it in a `check` block, so a state other than `APPLIED` warns instead of failing the plan: see the [network isolation guide](" + networkIsolationGuideURL + ")."
 	environmentNetworkIsolationStatusIsolatedDescription = "Whether the environment asks for network isolation, as its `isolated` setting says. It is not what Qovery applies: `state` tells that."
 	environmentNetworkIsolationStatusStateDescription    = "Whether the environment's network isolation is applied: `APPLIED` only when the last successful deploy or restart applied the current rules."
-	environmentNetworkIsolationStatusReasonDescription   = "Why the state is what it is. Null only when `state` is `APPLIED` and every rule is applied."
+	environmentNetworkIsolationStatusReasonDescription   = "Why the state is what it is, as Qovery sends it. Null when `state` is `APPLIED`, except on a catalog-managed cluster, where it is `BASE_POLICY_ONLY`."
 )
 
 // Annotations and labels groups.

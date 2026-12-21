@@ -16,7 +16,7 @@ var (
 type NetworkIsolationStatus struct {
 	Isolated bool
 	State    string
-	// Reason is nil only when State is APPLIED and every rule is applied.
+	// Reason is nil with APPLIED, except BASE_POLICY_ONLY on a catalog-managed cluster.
 	Reason *string
 }
 

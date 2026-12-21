@@ -113,7 +113,7 @@ check "production_isolation_applied" {
 - In a `check` block, a failed assertion is a warning: the plan and the apply go on. So is a failed read, such as a state or a reason that a later Qovery version adds and this provider version can't read. Outside a `check` block, a failed read fails the plan.
 - `depends_on` on the deployment reads the status once the apply has deployed the environment.
 - `state` says `APPLIED` only when the environment's last successful deploy or restart applied the current rules. After a change to `isolated`, to the open ports, or to the cluster's `network.isolation.allowed_namespaces` or `network.isolation.allowed_cidrs`, it says `PENDING_REDEPLOY` until the next deploy or restart, except in the cases the table below lists.
-- `reason` is null only when `state` is `APPLIED` and every rule is applied.
+- `reason` is null when `state` is `APPLIED`, except on a catalog-managed cluster, where it is `BASE_POLICY_ONLY`: the environment's rules and open ports are applied there, the cluster's allowed namespaces and CIDRs are not.
 
 | `reason` | `state` | Meaning |
 |---|---|---|

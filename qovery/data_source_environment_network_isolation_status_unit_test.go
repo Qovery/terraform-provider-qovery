@@ -94,8 +94,8 @@ func TestEnvironmentNetworkIsolationStatusDataSource_Read(t *testing.T) {
 		TestName string
 		Status   environment.NetworkIsolationStatus
 	}{
-		{TestName: "applied_without_reason", Status: environment.NetworkIsolationStatus{Isolated: true, State: "APPLIED"}},
-		{TestName: "applied_base_policy_only", Status: environment.NetworkIsolationStatus{Isolated: true, State: "APPLIED", Reason: reason(qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_BASE_POLICY_ONLY)}},
+		{TestName: "applied_reason_null", Status: environment.NetworkIsolationStatus{Isolated: true, State: "APPLIED"}},
+		{TestName: "applied_catalog_managed_base_policy_only", Status: environment.NetworkIsolationStatus{Isolated: true, State: "APPLIED", Reason: reason(qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_BASE_POLICY_ONLY)}},
 		{TestName: "not_applied_isolation_off", Status: environment.NetworkIsolationStatus{Isolated: false, State: "NOT_APPLIED", Reason: reason(qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_ISOLATION_OFF)}},
 		{TestName: "not_applied_kill_switch_on", Status: environment.NetworkIsolationStatus{Isolated: true, State: "NOT_APPLIED", Reason: reason(qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_KILL_SWITCH_ON)}},
 		{TestName: "pending_redeploy_kill_switch_on", Status: environment.NetworkIsolationStatus{Isolated: true, State: "PENDING_REDEPLOY", Reason: reason(qovery.ENVIRONMENTNETWORKISOLATIONREASONENUM_KILL_SWITCH_ON)}},
