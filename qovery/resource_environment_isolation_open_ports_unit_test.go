@@ -11,13 +11,17 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	pkgerrors "github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
@@ -459,4 +463,60 @@ func TestEnvironmentIsolationOpenPortsResource_UpdateRefusesAnotherEnvironment(t
 	assert.Zero(t, service.setCalls, "nothing is written")
 	assert.Empty(t, service.cleared)
 	assert.True(t, resp.State.Raw.Equal(stateRaw), "the prior state is kept")
+}
+
+type openPortsTestProvider struct {
+	service environment.IsolationOpenPortsService
+}
+
+func (p openPortsTestProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
+	resp.TypeName = "qovery"
+}
+func (p openPortsTestProvider) Schema(context.Context, provider.SchemaRequest, *provider.SchemaResponse) {
+}
+func (p openPortsTestProvider) Configure(context.Context, provider.ConfigureRequest, *provider.ConfigureResponse) {
+}
+func (p openPortsTestProvider) Resources(context.Context) []func() resource.Resource {
+	return []func() resource.Resource{func() resource.Resource {
+		return &environmentIsolationOpenPortsResource{service: p.service}
+	}}
+}
+func (p openPortsTestProvider) DataSources(context.Context) []func() datasource.DataSource {
+	return nil
+}
+
+// Through the framework's server: an Update that fails before Qovery answers returns the prior
+// state, never the planned ports.
+func TestEnvironmentIsolationOpenPortsResource_FailedUpdateKeepsThePriorPortsThroughTheFramework(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	envID := uuid.NewString()
+	prior := []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}}
+	planned := append([]environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 9090, Protocol: "TCP"}}, prior...)
+
+	server, err := providerserver.NewProtocol6WithError(openPortsTestProvider{service: &openPortsService{err: errors.New("500 Internal Server Error")}})()
+	require.NoError(t, err)
+	s := schemaFor(t, environmentIsolationOpenPortsResource{})
+	objectType := s.Type().TerraformType(ctx)
+	dynamic := func(v tftypes.Value) *tfprotov6.DynamicValue {
+		d, err := tfprotov6.NewDynamicValue(objectType, v)
+		require.NoError(t, err)
+		return &d
+	}
+	priorRaw := openPortsValue(t, s, envID, envID, prior)
+	plannedRaw := openPortsValue(t, s, envID, envID, planned)
+
+	resp, err := server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
+		TypeName:     "qovery_environment_isolation_open_ports",
+		PriorState:   dynamic(priorRaw),
+		PlannedState: dynamic(plannedRaw),
+		Config:       dynamic(plannedRaw),
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, resp.Diagnostics)
+	assert.Contains(t, resp.Diagnostics[0].Detail, "500 Internal Server Error")
+
+	newState, err := resp.NewState.Unmarshal(objectType)
+	require.NoError(t, err)
+	assert.True(t, newState.Equal(priorRaw), "the state keeps the prior ports")
 }
