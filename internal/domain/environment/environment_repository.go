@@ -49,6 +49,8 @@ type UpdateRepositoryRequest struct {
 	Mode *Mode
 	// Isolated nil keeps the value Qovery holds.
 	Isolated *bool
+	// IsolationOpenPorts nil keeps the list Qovery holds; an empty slice clears it.
+	IsolationOpenPorts []IsolationOpenPort
 }
 
 // Validate returns an error to tell whether the UpdateRepositoryRequest is valid or not.

@@ -251,3 +251,67 @@ func TestEnvironmentQoveryAPI_GetReadsIsolationFromTheAPI(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvironmentQoveryAPI_EditBodyCarriesTheOpenPortsOnlyWhenSet(t *testing.T) {
+	t.Parallel()
+
+	serviceID := uuid.NewString()
+	testCases := []struct {
+		TestName string
+		Ports    []environment.IsolationOpenPort
+		Expected any
+	}{
+		{TestName: "nil_is_absent_so_qovery_keeps_the_list"},
+		{TestName: "empty_is_sent_as_an_empty_list_which_clears_it", Ports: []environment.IsolationOpenPort{}, Expected: []any{}},
+		{
+			TestName: "tcp_and_udp",
+			Ports: []environment.IsolationOpenPort{
+				{ServiceID: serviceID, Port: 8080, Protocol: "TCP"},
+				{ServiceID: serviceID, Port: 5353, Protocol: "UDP"},
+			},
+			Expected: []any{
+				map[string]any{"service_id": serviceID, "port": float64(8080), "protocol": "TCP"},
+				map[string]any{"service_id": serviceID, "port": float64(5353), "protocol": "UDP"},
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			rec, repo := newEnvironmentAPIRecorder(t, http.StatusOK, environmentPayload(t, "PRODUCTION", true, []map[string]any{}))
+			mode := environment.ModeProduction
+			_, err := repo.Update(context.Background(), uuid.NewString(), environment.UpdateRepositoryRequest{
+				Name:               new("staging"),
+				Mode:               &mode,
+				IsolationOpenPorts: tc.Ports,
+			})
+			require.NoError(t, err)
+
+			body := rec.onlyBody(t)
+			value, sent := body["isolation_open_ports"]
+			if tc.Expected == nil {
+				assert.False(t, sent, "a nil list must be left out: %v", body)
+			} else {
+				assert.Equal(t, tc.Expected, value)
+			}
+			assert.NotContains(t, body, "isolated")
+		})
+	}
+}
+
+func TestEnvironmentQoveryAPI_EditOfAnUnknownProtocolSendsNothing(t *testing.T) {
+	t.Parallel()
+
+	rec, repo := newEnvironmentAPIRecorder(t, http.StatusOK, environmentPayload(t, "PRODUCTION", true, []map[string]any{}))
+	mode := environment.ModeProduction
+	_, err := repo.Update(context.Background(), uuid.NewString(), environment.UpdateRepositoryRequest{
+		Name:               new("staging"),
+		Mode:               &mode,
+		IsolationOpenPorts: []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "SCTP"}},
+	})
+
+	require.Error(t, err)
+	assert.Empty(t, rec.bodies)
+}

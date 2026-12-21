@@ -65,12 +65,35 @@ func newQoveryEnvironmentEditRequestFromDomain(request environment.UpdateReposit
 		return nil, err
 	}
 
-	// IsolationOpenPorts stays nil, which Qovery reads as keep: qovery_environment never writes the ports.
+	openPorts, err := newQoveryIsolationOpenPortsFromDomain(request.IsolationOpenPorts)
+	if err != nil {
+		return nil, err
+	}
+
 	return &qovery.EnvironmentEditRequest{
-		Name:     request.Name,
-		Mode:     mode,
-		Isolated: request.Isolated,
+		Name:               request.Name,
+		Mode:               mode,
+		Isolated:           request.Isolated,
+		IsolationOpenPorts: openPorts,
 	}, nil
+}
+
+// newQoveryIsolationOpenPortsFromDomain keeps nil apart from empty: the client leaves a nil list
+// out of the body, which Qovery reads as keep, and sends an empty one as [], which clears it.
+func newQoveryIsolationOpenPortsFromDomain(ports []environment.IsolationOpenPort) ([]qovery.EnvironmentNetworkIsolationOpenPort, error) {
+	if ports == nil {
+		return nil, nil
+	}
+
+	openPorts := make([]qovery.EnvironmentNetworkIsolationOpenPort, 0, len(ports))
+	for _, p := range ports {
+		protocol, err := qovery.NewEnvironmentNetworkIsolationPortProtocolEnumFromValue(p.Protocol)
+		if err != nil {
+			return nil, err
+		}
+		openPorts = append(openPorts, *qovery.NewEnvironmentNetworkIsolationOpenPort(p.ServiceID, p.Port, *protocol))
+	}
+	return openPorts, nil
 }
 
 func newQoveryCreateEnvironmentModeEnumFromDomain(mode *environment.Mode) (*qovery.CreateEnvironmentModeEnum, error) {

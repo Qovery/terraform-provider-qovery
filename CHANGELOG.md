@@ -23,6 +23,9 @@ explained in the matching upgrade guide.
 - The `qovery_environment` data source reads `isolated` and `isolation_open_ports`. (FAC-327)
 - The four network isolation keys of `qovery_cluster.advanced_settings_json` are documented in the
   new Network isolation guide, with an example. (FAC-327)
+- `qovery_environment_isolation_open_ports` opens chosen ports of an environment's services to
+  callers outside the environment while it is isolated. It holds the environment's whole list, and
+  destroying it clears the list. (FAC-327)
 
 ## [1.17.1] - 2026-12-14
 
