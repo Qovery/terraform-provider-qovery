@@ -312,6 +312,6 @@ func TestEnvironmentQoveryAPI_EditOfAnUnknownProtocolSendsNothing(t *testing.T) 
 		IsolationOpenPorts: []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "SCTP"}},
 	})
 
-	require.Error(t, err)
+	require.ErrorContains(t, err, "SCTP")
 	assert.Empty(t, rec.bodies)
 }

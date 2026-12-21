@@ -218,8 +218,8 @@ func TestEnvironmentIsolationOpenPortsService_ClearOfAGoneEnvironment(t *testing
 	})
 }
 
-// A delete whose GET or PUT fails, but for a 404, fails too, so no port stays open behind a
-// removed resource.
+// A delete whose PUT fails with anything but a 404 fails too, so no port stays open behind a
+// removed resource. A GET 403 counts as gone: see ClearOfAGoneEnvironment.
 func TestEnvironmentIsolationOpenPortsService_ClearRefusedFails(t *testing.T) {
 	t.Parallel()
 
