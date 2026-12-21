@@ -21,19 +21,24 @@ import (
 
 const isolationRefusedBody = `{"status":400,"detail":"Network isolation cannot be turned on: the cluster's engine does not apply it yet"}`
 
-// environmentAPIRecorder answers every call with status and body, and keeps the JSON body of
-// each request it receives.
+// environmentAPIRecorder answers every call with status and body, and keeps the method and path
+// of each request it receives, and the JSON body of those that have one.
 type environmentAPIRecorder struct {
-	mu     sync.Mutex
-	status int
-	body   string
-	bodies []map[string]any
+	mu       sync.Mutex
+	status   int
+	body     string
+	requests []string
+	bodies   []map[string]any
 }
 
 func newEnvironmentAPIRecorder(t *testing.T, status int, body string) (*environmentAPIRecorder, environment.Repository) {
 	t.Helper()
 	rec := &environmentAPIRecorder{status: status, body: body}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec.mu.Lock()
+		rec.requests = append(rec.requests, r.Method+" "+r.URL.Path)
+		rec.mu.Unlock()
+
 		raw, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		if len(raw) > 0 {
@@ -177,7 +182,7 @@ func TestEnvironmentQoveryAPI_EditOfAPreviewEnvironmentSendsNothing(t *testing.T
 	require.ErrorContains(t, err, environment.ErrInvalidModeParam.Error())
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	assert.Empty(t, rec.bodies)
+	assert.Empty(t, rec.requests, "no request reaches Qovery")
 }
 
 func TestEnvironmentQoveryAPI_RefusedTurnOnKeepsQoveryMessage(t *testing.T) {
