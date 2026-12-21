@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/pkg/errors"
 
@@ -72,18 +71,18 @@ func (s environmentIsolationOpenPortsService) Clear(ctx context.Context, environ
 		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
 	}
 
+	// Only a real 404 counts as gone: a 403 can be a token that lost access, and dropping the
+	// resource then would leave its ports open.
 	env, err := s.environmentRepository.Get(ctx, environmentID)
-	if apierrors.IsErrNotFound(err) {
+	if apierrors.IsErrHTTPNotFound(err) {
 		return nil
 	}
 	if err != nil {
 		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
 	}
 
-	// Only a 404 counts as gone here: the environment was just read, so a 403 is a refused edit
-	// that would leave the ports open.
 	_, err = s.update(ctx, env, []environment.IsolationOpenPort{})
-	if err != nil && !isStatusNotFound(err) {
+	if err != nil && !apierrors.IsErrHTTPNotFound(err) {
 		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
 	}
 
@@ -113,9 +112,4 @@ func (s environmentIsolationOpenPortsService) update(ctx context.Context, env *e
 		Mode:               &mode,
 		IsolationOpenPorts: ports,
 	})
-}
-
-func isStatusNotFound(err error) bool {
-	apiErr := apierrors.NewAPIErrorFromError(err)
-	return apiErr != nil && apiErr.Resp != nil && apiErr.Resp.StatusCode == http.StatusNotFound
 }

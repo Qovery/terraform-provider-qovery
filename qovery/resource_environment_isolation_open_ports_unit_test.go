@@ -364,6 +364,21 @@ func TestEnvironmentIsolationOpenPortsResource_Read(t *testing.T) {
 		assert.True(t, resp.State.Raw.IsNull())
 	})
 
+	// A 403 can be a token that lost access: dropping the resource would leave its ports open.
+	t.Run("forbidden_keeps_the_resource", func(t *testing.T) {
+		t.Parallel()
+		envID := uuid.NewString()
+		forbidden := pkgerrors.Wrap(domainReadErrorWithStatus(http.StatusForbidden), environment.ErrFailedToGetIsolationOpenPorts.Error())
+		r := environmentIsolationOpenPortsResource{service: &openPortsService{err: forbidden}}
+		s := schemaFor(t, r)
+		stateRaw := openPortsValue(t, s, envID, envID, []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}})
+
+		resp := &resource.ReadResponse{State: tfsdk.State{Schema: s, Raw: stateRaw}}
+		r.Read(ctx, resource.ReadRequest{State: tfsdk.State{Schema: s, Raw: stateRaw}}, resp)
+		require.True(t, resp.Diagnostics.HasError())
+		assert.True(t, resp.State.Raw.Equal(stateRaw))
+	})
+
 	t.Run("other_error_fails", func(t *testing.T) {
 		t.Parallel()
 		envID := uuid.NewString()

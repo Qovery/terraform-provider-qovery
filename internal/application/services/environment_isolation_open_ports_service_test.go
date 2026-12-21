@@ -199,16 +199,6 @@ func TestEnvironmentIsolationOpenPortsService_ClearOfAGoneEnvironment(t *testing
 		assert.Empty(t, api.puts)
 	})
 
-	// Qovery answers 403 on an environment that no longer exists, as apierrors.IsNotFound notes.
-	t.Run("get_403", func(t *testing.T) {
-		t.Parallel()
-
-		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
-		api.getStatus = http.StatusForbidden
-		require.NoError(t, svc.Clear(context.Background(), api.id))
-		assert.Empty(t, api.puts)
-	})
-
 	t.Run("put_404", func(t *testing.T) {
 		t.Parallel()
 
@@ -218,8 +208,8 @@ func TestEnvironmentIsolationOpenPortsService_ClearOfAGoneEnvironment(t *testing
 	})
 }
 
-// A delete whose PUT fails with anything but a 404 fails too, so no port stays open behind a
-// removed resource. A GET 403 counts as gone: see ClearOfAGoneEnvironment.
+// A delete whose GET or PUT fails with anything but a real 404 fails too, so no port stays open
+// behind a removed resource. A 403 can be a token that lost access, not a gone environment.
 func TestEnvironmentIsolationOpenPortsService_ClearRefusedFails(t *testing.T) {
 	t.Parallel()
 
@@ -243,6 +233,17 @@ func TestEnvironmentIsolationOpenPortsService_ClearRefusedFails(t *testing.T) {
 		assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
 	})
 
+	t.Run("get_403", func(t *testing.T) {
+		t.Parallel()
+
+		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+		api.getStatus = http.StatusForbidden
+		err := svc.Clear(context.Background(), api.id)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
+		assert.Empty(t, api.puts)
+	})
+
 	t.Run("get_500", func(t *testing.T) {
 		t.Parallel()
 
@@ -255,6 +256,16 @@ func TestEnvironmentIsolationOpenPortsService_ClearRefusedFails(t *testing.T) {
 	})
 }
 
+func TestEnvironmentIsolationOpenPortsService_GetOfAForbiddenEnvironmentIsNotA404(t *testing.T) {
+	t.Parallel()
+
+	api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+	api.getStatus = http.StatusForbidden
+	_, err := svc.Get(context.Background(), api.id)
+	require.Error(t, err)
+	assert.False(t, apierrors.IsErrHTTPNotFound(err), "the resource stays in state on a 403: %v", err)
+}
+
 func TestEnvironmentIsolationOpenPortsService_GetOfAGoneEnvironmentIsNotFound(t *testing.T) {
 	t.Parallel()
 
@@ -262,7 +273,7 @@ func TestEnvironmentIsolationOpenPortsService_GetOfAGoneEnvironmentIsNotFound(t 
 	api.getStatus = http.StatusNotFound
 	_, err := svc.Get(context.Background(), api.id)
 	require.Error(t, err)
-	assert.True(t, apierrors.IsErrNotFound(err), "the resource leaves the state on a 404: %v", err)
+	assert.True(t, apierrors.IsErrHTTPNotFound(err), "the resource leaves the state on a 404: %v", err)
 }
 
 func TestEnvironmentIsolationOpenPortsService_RefusedSetKeepsQoveryMessage(t *testing.T) {

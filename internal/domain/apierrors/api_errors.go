@@ -122,6 +122,13 @@ func IsErrNotFound(err error) bool {
 	return apiErr.IsNotFound()
 }
 
+// IsErrHTTPNotFound reports whether err's wrap chain contains an APIError whose response is a 404,
+// without IsNotFound's 403 and 400 cases.
+func IsErrHTTPNotFound(err error) bool {
+	apiErr := NewAPIErrorFromError(err)
+	return apiErr != nil && apiErr.Resp != nil && apiErr.Resp.StatusCode == http.StatusNotFound
+}
+
 // IsErrBadRequest reports whether err's wrap chain contains an APIError that is a 400 (per IsBadRequest).
 func IsErrBadRequest(err error) bool {
 	apiErr := NewAPIErrorFromError(err)

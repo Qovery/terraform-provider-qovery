@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/qovery/qovery-client-go"
 
+	domainapierrors "github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
 	"github.com/qovery/terraform-provider-qovery/qovery/descriptions"
 	"github.com/qovery/terraform-provider-qovery/qovery/validators"
@@ -129,8 +130,15 @@ func (r environmentIsolationOpenPortsResource) Read(ctx context.Context, req res
 		return
 	}
 
+	// Only a real 404 removes the resource: a 403 can be a token that lost access, and a later
+	// destroy must still clear the ports.
 	env, err := r.service.Get(ctx, ToString(state.EnvironmentId))
-	if handleDomainReadNotFound(ctx, resp, err, "Error on environment isolation open ports read") {
+	if domainapierrors.IsErrHTTPNotFound(err) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Error on environment isolation open ports read", err.Error())
 		return
 	}
 
