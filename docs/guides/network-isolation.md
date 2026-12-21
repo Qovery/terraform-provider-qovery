@@ -93,7 +93,7 @@ When one apply adds ports, turns isolation on and changes the environment's vari
 
 ## Checking that isolation is applied
 
-The `qovery_environment_network_isolation_status` data source reads whether Qovery applies an environment's isolation now and, when it doesn't, why. Read it in a `check` block:
+The `qovery_environment_network_isolation_status` data source reads whether Qovery applies an environment's isolation now, and the reason for that state. Read it in a `check` block:
 
 ```terraform
 check "production_isolation_applied" {
