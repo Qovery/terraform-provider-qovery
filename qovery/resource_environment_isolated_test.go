@@ -6,6 +6,7 @@ package qovery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -247,7 +248,8 @@ func TestEnvironmentResource_RefusedTurnOn(t *testing.T) {
 		t.Parallel()
 
 		template := newIsolationTestEnvironment(t, false, nil)
-		r := environmentResource{environmentService: &isolationEnvironmentService{err: refused}}
+		service := &isolationEnvironmentService{err: refused}
+		r := environmentResource{environmentService: service}
 		s := schemaFor(t, r)
 		raw := environmentValue(t, s, template, map[string]any{"isolated": true})
 
@@ -255,6 +257,8 @@ func TestEnvironmentResource_RefusedTurnOn(t *testing.T) {
 		r.Create(ctx, resource.CreateRequest{Config: tfsdk.Config{Schema: s, Raw: raw}, Plan: tfsdk.Plan{Schema: s, Raw: raw}}, resp)
 
 		require.True(t, resp.Diagnostics.HasError())
+		require.NotNil(t, service.created.EnvironmentCreateRequest.Isolated)
+		assert.True(t, *service.created.EnvironmentCreateRequest.Isolated)
 		assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), isolationRefusedMessage)
 		assert.True(t, resp.State.Raw.IsNull())
 	})
@@ -282,6 +286,92 @@ func TestEnvironmentResource_RefusedTurnOn(t *testing.T) {
 		assert.True(t, *service.updated.EnvironmentUpdateRequest.Isolated)
 		assert.True(t, resp.State.Raw.Equal(stateRaw), "the state keeps isolated = false")
 	})
+}
+
+func TestEnvironmentResource_CreateSendsTheConfiguredIsolated(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	for _, isolated := range []bool{true, false} {
+		t.Run(fmt.Sprintf("isolated_%t", isolated), func(t *testing.T) {
+			t.Parallel()
+
+			env := newIsolationTestEnvironment(t, isolated, nil)
+			service := &isolationEnvironmentService{env: env}
+			r := environmentResource{environmentService: service}
+			s := schemaFor(t, r)
+			raw := environmentValue(t, s, env, map[string]any{"isolated": isolated})
+
+			resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}}
+			r.Create(ctx, resource.CreateRequest{Config: tfsdk.Config{Schema: s, Raw: raw}, Plan: tfsdk.Plan{Schema: s, Raw: raw}}, resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			require.NotNil(t, service.created.EnvironmentCreateRequest.Isolated)
+			assert.Equal(t, isolated, *service.created.EnvironmentCreateRequest.Isolated)
+			var state types.Bool
+			require.False(t, resp.State.GetAttribute(ctx, path.Root("isolated"), &state).HasError())
+			assert.Equal(t, types.BoolValue(isolated), state)
+		})
+	}
+}
+
+// Update writes the config value: an omitted isolated plans the prior value, which must not be
+// written, so the service gets nil and Qovery keeps what it holds.
+func TestEnvironmentResource_UpdateSendsTheConfigValue(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	testCases := []struct {
+		TestName string
+		Config   any
+		Prior    bool
+		Planned  bool
+		Expected *bool
+	}{
+		{TestName: "omitted_keeps_prior_true", Config: nil, Prior: true, Planned: true},
+		{TestName: "omitted_keeps_prior_false", Config: nil, Prior: false, Planned: false},
+		{TestName: "true_turns_isolation_on", Config: true, Prior: false, Planned: true, Expected: new(true)},
+		{TestName: "false_turns_isolation_off", Config: false, Prior: true, Planned: false, Expected: new(false)},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.TestName, func(t *testing.T) {
+			t.Parallel()
+
+			env := newIsolationTestEnvironment(t, tc.Planned, nil)
+			service := &isolationEnvironmentService{env: env}
+			r := environmentResource{environmentService: service}
+			s := schemaFor(t, r)
+			identity := map[string]any{"id": env.ID.String(), "on_demand_preview": false}
+			withIsolated := func(value any) map[string]any {
+				attributes := map[string]any{"isolated": value}
+				for name, v := range identity {
+					attributes[name] = v
+				}
+				return attributes
+			}
+			stateRaw := environmentValue(t, s, env, withIsolated(tc.Prior))
+			planRaw := environmentValue(t, s, env, withIsolated(tc.Planned))
+			configAttributes := identity
+			if tc.Config != nil {
+				configAttributes = withIsolated(tc.Config)
+			}
+			configRaw := environmentValue(t, s, env, configAttributes)
+
+			resp := &resource.UpdateResponse{State: tfsdk.State{Schema: s, Raw: stateRaw}}
+			r.Update(ctx, resource.UpdateRequest{
+				Config: tfsdk.Config{Schema: s, Raw: configRaw},
+				Plan:   tfsdk.Plan{Schema: s, Raw: planRaw},
+				State:  tfsdk.State{Schema: s, Raw: stateRaw},
+			}, resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			assert.Equal(t, tc.Expected, service.updated.EnvironmentUpdateRequest.Isolated)
+			var state types.Bool
+			require.False(t, resp.State.GetAttribute(ctx, path.Root("isolated"), &state).HasError())
+			assert.Equal(t, types.BoolValue(tc.Planned), state)
+		})
+	}
 }
 
 func TestEnvironmentResource_ReadTakesIsolatedFromTheAPI(t *testing.T) {
