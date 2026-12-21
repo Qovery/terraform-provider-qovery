@@ -26,6 +26,8 @@ explained in the matching upgrade guide.
 - `qovery_environment_isolation_open_ports` opens chosen ports of an environment's services to
   callers outside the environment while it is isolated. It holds the environment's whole list, and
   destroying it clears the list. (FAC-327)
+- The `qovery_environment_network_isolation_status` data source reads whether Qovery applies an
+  environment's network isolation now and, when it doesn't, why. (FAC-327)
 
 ## [1.17.1] - 2026-12-14
 

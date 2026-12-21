@@ -32,6 +32,7 @@ const (
 	APIResourceEnvironment                        APIResource = "environment"
 	APIResourceEnvironmentDeploymentRule          APIResource = "environment deployment rule"
 	APIResourceEnvironmentEnvironmentVariable     APIResource = "environment environment variable"
+	APIResourceEnvironmentNetworkIsolationStatus  APIResource = "environment network isolation status"
 	APIResourceEnvironmentSecret                  APIResource = "environment secret"
 	APIResourceEnvironmentStatus                  APIResource = "environment status"
 	APIResourceOrganization                       APIResource = "organization"

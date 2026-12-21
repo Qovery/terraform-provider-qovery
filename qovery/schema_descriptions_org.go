@@ -53,6 +53,11 @@ const (
 
 	environmentIsolationOpenPortsResourceDescription = "Manages the open ports of an environment as one list: declare one per environment, and destroying it clears the whole list. Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open; for an agent on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead (see the [network isolation guide](" + networkIsolationGuideURL + "))."
 	environmentIsolationOpenPortsIDDescription       = "ID of the environment, the same as `environment_id`."
+
+	environmentNetworkIsolationStatusDescription         = "Reads whether Qovery applies an environment's network isolation now and, when it doesn't, why. Read it in a `check` block, so a state other than `APPLIED` warns instead of failing the plan: see the [network isolation guide](" + networkIsolationGuideURL + ")."
+	environmentNetworkIsolationStatusIsolatedDescription = "Whether the environment asks for network isolation, the value of its `isolated`."
+	environmentNetworkIsolationStatusStateDescription    = "Whether the environment's network isolation is applied: `APPLIED` only when the last successful deploy or restart applied the current rules."
+	environmentNetworkIsolationStatusReasonDescription   = "Why the state is what it is. Null only when `state` is `APPLIED` and every rule is applied."
 )
 
 // Annotations and labels groups.

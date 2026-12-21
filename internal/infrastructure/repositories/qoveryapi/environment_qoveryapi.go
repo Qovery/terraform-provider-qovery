@@ -126,6 +126,18 @@ func (c environmentQoveryAPI) SetOnDemandPreview(ctx context.Context, environmen
 	return nil
 }
 
+// GetNetworkIsolationStatus calls Qovery's API to read whether the environment's network isolation is applied.
+func (c environmentQoveryAPI) GetNetworkIsolationStatus(ctx context.Context, environmentID string) (*environment.NetworkIsolationStatus, error) {
+	status, resp, err := c.client.EnvironmentMainCallsAPI.
+		GetEnvironmentNetworkIsolationStatus(ctx, environmentID).
+		Execute()
+	if err != nil || resp.StatusCode >= 400 {
+		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, err)
+	}
+
+	return newDomainNetworkIsolationStatusFromQovery(status), nil
+}
+
 func (c environmentQoveryAPI) getDeploymentRule(ctx context.Context, environmentID string) (*qovery.EnvironmentDeploymentRule, error) {
 	rule, resp, err := c.client.EnvironmentDeploymentRuleAPI.
 		GetEnvironmentDeploymentRule(ctx, environmentID).

@@ -1,0 +1,23 @@
+package environment
+
+import (
+	"context"
+
+	"github.com/pkg/errors"
+)
+
+var ErrFailedToGetNetworkIsolationStatus = errors.New("failed to get the network isolation status of the environment")
+
+// NetworkIsolationStatus tells what an environment asks for in network isolation, and whether
+// Qovery applies it.
+type NetworkIsolationStatus struct {
+	Isolated bool
+	State    string
+	// Reason is nil only when State is APPLIED and every rule is applied.
+	Reason *string
+}
+
+// NetworkIsolationStatusService reads the network isolation status of an environment.
+type NetworkIsolationStatusService interface {
+	Get(ctx context.Context, environmentID string) (*NetworkIsolationStatus, error)
+}

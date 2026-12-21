@@ -2,7 +2,7 @@
 page_title: "Network isolation - Qovery Provider"
 subcategory: ""
 description: |-
-  How to isolate an environment from the other environments of its cluster, open chosen ports while it is isolated, and the cluster settings that control isolation.
+  How to isolate an environment from the other environments of its cluster, open chosen ports while it is isolated, check that isolation is applied, and the cluster settings that control isolation.
 ---
 
 # Network isolation
@@ -34,6 +34,8 @@ resource "qovery_environment" "production" {
 - the cluster's kind doesn't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule);
 - the environment has apps discovered by ArgoCD;
 - the cluster's engine is too old to apply isolation.
+
+The `qovery_environment_network_isolation_status` data source tells whether Qovery applies it: see [Checking that isolation is applied](#checking-that-isolation-is-applied).
 
 ## When Qovery refuses a turn-on
 
@@ -88,6 +90,43 @@ resource "qovery_deployment" "production" {
 ```
 
 When one apply adds ports, turns isolation on and changes the environment's variables, the redeploy that the variable change starts can run before the ports are written. The environment is then isolated with those ports closed until its next deploy or restart.
+
+## Checking that isolation is applied
+
+The `qovery_environment_network_isolation_status` data source reads whether Qovery applies an environment's isolation now and, when it doesn't, why. Read it in a `check` block:
+
+```terraform
+check "production_isolation_applied" {
+  data "qovery_environment_network_isolation_status" "production" {
+    environment_id = qovery_environment.production.id
+
+    depends_on = [qovery_deployment.production]
+  }
+
+  assert {
+    condition     = data.qovery_environment_network_isolation_status.production.state == "APPLIED"
+    error_message = "Network isolation of the production environment is ${data.qovery_environment_network_isolation_status.production.state}: ${coalesce(data.qovery_environment_network_isolation_status.production.reason, "no reason given")}."
+  }
+}
+```
+
+- In a `check` block, a failed assertion is a warning: the plan and the apply go on. So is a failed read, such as a state or a reason that a later Qovery version adds and this provider version can't read. Outside a `check` block, a failed read fails the plan.
+- `depends_on` on the deployment reads the status once the apply has deployed the environment.
+- `state` says `APPLIED` only when the environment's last successful deploy or restart applied the current rules. After a change to `isolated`, to the open ports or to the cluster's isolation keys, it says `PENDING_REDEPLOY` until the next deploy or restart.
+- `reason` is null only when `state` is `APPLIED` and every rule is applied.
+
+| `reason` | `state` | Meaning |
+|---|---|---|
+| `BASE_POLICY_ONLY` | `APPLIED` | Catalog-managed cluster: the environment's rules and open ports are applied, the cluster's `network.isolation.allowed_namespaces` and `network.isolation.allowed_cidrs` are not. |
+| `ISOLATION_OFF` | `NOT_APPLIED` | `isolated` is `false` and nothing is left to remove. |
+| `KILL_SWITCH_ON` | `NOT_APPLIED`, or `PENDING_REDEPLOY` until the policies are removed | The cluster's `network.isolation.disable_all_policies` is `true`. |
+| `CLUSTER_NOT_SUPPORTED` | `NOT_APPLIED` | The cluster's kind doesn't support isolation. |
+| `ARGOCD_DISCOVERED` | `NOT_APPLIED` | The environment has apps discovered by ArgoCD, whose workloads can run outside its namespace. |
+| `NEVER_DEPLOYED` | `PENDING_REDEPLOY` | No deploy or restart since the environment was created. |
+| `SETTINGS_CHANGED` | `PENDING_REDEPLOY` | `isolated`, the open ports or the cluster's isolation keys changed since the last deploy or restart. |
+| `LAST_DEPLOYMENT_FAILED` | `PENDING_REDEPLOY` | The last deploy or restart failed. |
+| `ENGINE_OUTDATED` | `PENDING_REDEPLOY` | The last deploy or restart ran on an engine that doesn't apply isolation: update the engine, then redeploy the environment. |
+| `ENGINE_VERSION_UNKNOWN` | `UNKNOWN` | Qovery can't compare the engine version of the last deploy. |
 
 ## Cluster settings
 
