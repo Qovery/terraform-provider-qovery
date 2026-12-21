@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/qovery/qovery-client-go"
 
@@ -222,7 +223,7 @@ func (c *Client) updateCluster(ctx context.Context, organizationID string, clust
 // produces `application/x-yaml`.
 func (c *Client) GetClusterKubeconfig(ctx context.Context, organizationID string, clusterID string) (string, *apierrors.APIError) {
 	cfg := c.api.GetConfig()
-	endpoint := cfg.Servers[0].URL + "/organization/" + url.PathEscape(organizationID) + "/cluster/" + url.PathEscape(clusterID) + "/kubeconfig"
+	endpoint := strings.TrimRight(cfg.Servers[0].URL, "/") + "/organization/" + url.PathEscape(organizationID) + "/cluster/" + url.PathEscape(clusterID) + "/kubeconfig"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return "", apierrors.NewReadError(apierrors.APIResourceCluster, clusterID, nil, err)

@@ -22,12 +22,14 @@ func TestGetClusterKubeconfigAsksForYAML(t *testing.T) {
 
 	testCases := []struct {
 		TestName       string
+		Host           string
 		Status         int
 		Body           string
 		ExpectedConfig string
 		ExpectError    string
 	}{
 		{TestName: "returns_the_yaml_as_is", Status: http.StatusOK, Body: kubeconfig, ExpectedConfig: kubeconfig},
+		{TestName: "host_with_a_trailing_slash", Host: "https://api.qovery.test/", Status: http.StatusOK, Body: kubeconfig, ExpectedConfig: kubeconfig},
 		{TestName: "not_found_is_an_error", Status: http.StatusNotFound, Body: `{"status":404,"detail":"kubeconfig not found"}`, ExpectError: "kubeconfig not found"},
 	}
 
@@ -35,7 +37,11 @@ func TestGetClusterKubeconfigAsksForYAML(t *testing.T) {
 		t.Run(tc.TestName, func(t *testing.T) {
 			t.Parallel()
 
-			c := New("token", "test", "https://api.qovery.test", newTestHTTPClient())
+			host := tc.Host
+			if host == "" {
+				host = "https://api.qovery.test"
+			}
+			c := New("token", "test", host, newTestHTTPClient())
 			c.api.GetConfig().HTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				assert.Equal(t, http.MethodGet, r.Method)
 				assert.Equal(t, "/organization/org-id/cluster/cluster-id/kubeconfig", r.URL.Path)
