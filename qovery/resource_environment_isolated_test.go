@@ -214,7 +214,7 @@ func TestEnvironmentIsolatedRequests(t *testing.T) {
 }
 
 // An unset isolated on a cluster whose default is true: unknown in the plan, true once Qovery
-// creates the environment, and no difference on the next plan.
+// creates the environment, and the framework plans no change after the apply.
 func TestEnvironmentResource_CreateTakesTheClusterDefault(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -224,9 +224,23 @@ func TestEnvironmentResource_CreateTakesTheClusterDefault(t *testing.T) {
 	r := environmentResource{environmentService: service}
 	s := schemaFor(t, r)
 
-	raw := environmentValue(t, s, env, nil)
-	resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), nil)}}
-	r.Create(ctx, resource.CreateRequest{Config: tfsdk.Config{Schema: s, Raw: raw}, Plan: tfsdk.Plan{Schema: s, Raw: raw}}, resp)
+	config := testResourceValue(r, map[string]tftypes.Value{
+		"project_id": tftypes.NewValue(tftypes.String, env.ProjectID.String()),
+		"cluster_id": tftypes.NewValue(tftypes.String, env.ClusterID.String()),
+		"name":       tftypes.NewValue(tftypes.String, env.Name),
+	})
+	createPlan := planTestResource(t, r, "qovery_environment", testNullResourceValue(r), config)
+	require.Empty(t, createPlan.Diagnostics)
+	planned := plannedTestResource(t, r, createPlan)
+
+	var configIsolated, plannedIsolated types.Bool
+	require.False(t, tfsdk.Config{Schema: s, Raw: config}.GetAttribute(ctx, path.Root("isolated"), &configIsolated).HasError())
+	require.False(t, tfsdk.Plan{Schema: s, Raw: planned}.GetAttribute(ctx, path.Root("isolated"), &plannedIsolated).HasError())
+	require.True(t, configIsolated.IsNull())
+	require.True(t, plannedIsolated.IsUnknown(), "an unset isolated is unknown until Qovery takes the cluster default")
+
+	resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: testNullResourceValue(r)}}
+	r.Create(ctx, resource.CreateRequest{Config: tfsdk.Config{Schema: s, Raw: config}, Plan: tfsdk.Plan{Schema: s, Raw: planned}}, resp)
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
 	assert.Nil(t, service.created.EnvironmentCreateRequest.Isolated, "an unset isolated is left out of the create")
@@ -234,7 +248,23 @@ func TestEnvironmentResource_CreateTakesTheClusterDefault(t *testing.T) {
 	require.False(t, resp.State.GetAttribute(ctx, path.Root("isolated"), &isolated).HasError())
 	assert.Equal(t, types.BoolValue(true), isolated)
 
-	assert.Equal(t, isolated, planIsolated(t, existingEnvironment, types.BoolNull(), isolated), "the next plan shows no difference")
+	nextPlan := planTestResource(t, r, "qovery_environment", resp.State.Raw, config)
+	require.Empty(t, nextPlan.Diagnostics)
+	assert.Empty(t, nextPlan.RequiresReplace)
+	assert.True(t, plannedTestResource(t, r, nextPlan).Equal(resp.State.Raw), "the next plan holds the state as is, so Terraform plans no change")
+
+	// The framework marks unset Computed attributes unknown once anything else changes: isolated
+	// must keep the recorded value then too.
+	renamed := testResourceValue(r, map[string]tftypes.Value{
+		"project_id": tftypes.NewValue(tftypes.String, env.ProjectID.String()),
+		"cluster_id": tftypes.NewValue(tftypes.String, env.ClusterID.String()),
+		"name":       tftypes.NewValue(tftypes.String, "renamed"),
+	})
+	renamePlan := planTestResource(t, r, "qovery_environment", resp.State.Raw, renamed)
+	require.Empty(t, renamePlan.Diagnostics)
+	var renamedIsolated types.Bool
+	require.False(t, tfsdk.Plan{Schema: s, Raw: plannedTestResource(t, r, renamePlan)}.GetAttribute(ctx, path.Root("isolated"), &renamedIsolated).HasError())
+	assert.Equal(t, types.BoolValue(true), renamedIsolated, "a rename plans no change to isolated")
 }
 
 // Qovery refuses a turn-on with a 400: the apply fails with its message and the state never
