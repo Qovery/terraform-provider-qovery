@@ -48,8 +48,9 @@ resource "qovery_cluster" "my_cluster" {
     }
   }
 
-  # Network isolation: new environments start isolated, and a monitoring agent and two office
-  # ranges may still reach them. Removing a key keeps its value: write false or [] to reset it.
+  # Network isolation: new environments start isolated, and the monitoring namespace and two IP
+  # ranges may still reach them. The ranges are documentation examples: replace them with yours.
+  # Removing a key keeps its value: write false or [] to reset it.
   advanced_settings_json = jsonencode({
     "network.isolation.new_environments_isolated" = true
     "network.isolation.disable_all_policies"      = false

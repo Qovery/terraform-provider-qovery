@@ -175,6 +175,8 @@ func TestEnvironmentQoveryAPI_EditOfAPreviewEnvironmentSendsNothing(t *testing.T
 	_, err := repo.Update(context.Background(), uuid.NewString(), environment.UpdateRepositoryRequest{Name: new("staging"), Mode: &mode})
 
 	require.ErrorContains(t, err, environment.ErrInvalidModeParam.Error())
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
 	assert.Empty(t, rec.bodies)
 }
 

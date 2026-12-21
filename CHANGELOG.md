@@ -16,10 +16,10 @@ explained in the matching upgrade guide.
 
 ### Added
 
-- `qovery_environment.isolated` turns network isolation on or off: an isolated environment takes
-  no new connections from the other environments of its cluster. When omitted, Qovery takes the
-  cluster's `network.isolation.new_environments_isolated` at creation, and removing it keeps the
-  current value. (FAC-327)
+- `qovery_environment.isolated` asks for network isolation: once the cluster applies it, the
+  environment takes no new connections from the other environments of its cluster. When omitted,
+  Qovery takes the cluster's `network.isolation.new_environments_isolated` at creation, and removing
+  it keeps the current value. (FAC-327)
 - The `qovery_environment` data source reads `isolated` and `isolation_open_ports`. (FAC-327)
 - The four network isolation keys of `qovery_cluster.advanced_settings_json` are documented in the
   new Network isolation guide, with an example. (FAC-327)

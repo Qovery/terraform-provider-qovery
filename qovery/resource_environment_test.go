@@ -584,10 +584,24 @@ func TestAcc_EnvironmentIsolatedTakesTheClusterDefault(t *testing.T) {
 			{
 				Config:           testAccEnvironmentDefaultConfig(testName),
 				ConfigPlanChecks: testAccEmptyPlanAfterApply,
-				Check:            resource.TestCheckResourceAttrSet("qovery_environment.test", "isolated"),
+				Check:            testAccCheckEnvironmentIsolatedIsTheClusterDefault("qovery_environment.test"),
 			},
 		},
 	})
+}
+
+// testAccCheckEnvironmentIsolatedIsTheClusterDefault compares isolated in state with the test
+// cluster's network.isolation.new_environments_isolated.
+func testAccCheckEnvironmentIsolatedIsTheClusterDefault(resourceName string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		settings, resp, err := qoveryAPIClient.ClustersAPI.
+			GetClusterAdvancedSettings(context.Background(), getTestOrganizationID(), getTestClusterID()).
+			Execute()
+		if err != nil || resp.StatusCode >= 400 {
+			return fmt.Errorf("failed to read the test cluster's advanced settings: %v", err)
+		}
+		return resource.TestCheckResourceAttr(resourceName, "isolated", fmt.Sprintf("%t", settings.GetNetworkIsolationNewEnvironmentsIsolated()))(s)
+	}
 }
 
 // testAccSetEnvironmentIsolatedOutOfBand writes isolated through the API, the way the Qovery

@@ -78,6 +78,12 @@ func newClusterSettingsAPI(t *testing.T, current string, putStatus int, putBody 
 	return api, NewClusterAdvancedSettingsService(cfg)
 }
 
+func (api *clusterSettingsAPI) putBodies() []map[string]any {
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	return append([]map[string]any(nil), api.puts...)
+}
+
 func decodeClusterSettings(t *testing.T, raw string) map[string]any {
 	t.Helper()
 	var settings map[string]any
@@ -93,10 +99,11 @@ func TestClusterNetworkIsolationKeys_UpdateSendsTheListsInOrder(t *testing.T) {
 
 	require.NoError(t, svc.UpdateClusterAdvancedSettings(context.Background(), "org-1", "cluster-1", networkIsolationConfig))
 
-	require.Len(t, api.puts, 1)
+	puts := api.putBodies()
+	require.Len(t, puts, 1)
 	expected := decodeClusterSettings(t, networkIsolationConfig)
 	expected["loki.log_retention_in_week"] = float64(12)
-	assert.Equal(t, expected, api.puts[0])
+	assert.Equal(t, expected, puts[0])
 }
 
 // Removing a key from the configuration keeps its value: the kill switch stays on and the
@@ -109,10 +116,11 @@ func TestClusterNetworkIsolationKeys_RemovedKeyKeepsItsValue(t *testing.T) {
 
 	require.NoError(t, svc.UpdateClusterAdvancedSettings(context.Background(), "org-1", "cluster-1", `{"network.isolation.allowed_namespaces": ["monitoring"]}`))
 
-	require.Len(t, api.puts, 1)
-	assert.Equal(t, true, api.puts[0]["network.isolation.disable_all_policies"])
-	assert.Equal(t, []any{"198.51.100.0/24"}, api.puts[0]["network.isolation.allowed_cidrs"])
-	assert.Equal(t, []any{"monitoring"}, api.puts[0]["network.isolation.allowed_namespaces"])
+	puts := api.putBodies()
+	require.Len(t, puts, 1)
+	assert.Equal(t, true, puts[0]["network.isolation.disable_all_policies"])
+	assert.Equal(t, []any{"198.51.100.0/24"}, puts[0]["network.isolation.allowed_cidrs"])
+	assert.Equal(t, []any{"monitoring"}, puts[0]["network.isolation.allowed_namespaces"])
 }
 
 func TestClusterNetworkIsolationKeys_ReadRoundTripsInOrder(t *testing.T) {
