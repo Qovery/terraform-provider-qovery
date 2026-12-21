@@ -2,6 +2,7 @@ package qoveryapi
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/qovery/qovery-client-go"
 
@@ -131,6 +132,10 @@ func (c environmentQoveryAPI) GetNetworkIsolationStatus(ctx context.Context, env
 	status, resp, err := c.client.EnvironmentMainCallsAPI.
 		GetEnvironmentNetworkIsolationStatus(ctx, environmentID).
 		Execute()
+	if err != nil && resp != nil && resp.StatusCode < 300 {
+		// A 2xx that fails to decode holds a state or a reason added to Qovery after this client.
+		err = fmt.Errorf("%w: upgrade the Qovery provider to read it", err)
+	}
 	if err != nil || resp.StatusCode >= 400 {
 		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, err)
 	}

@@ -126,13 +126,13 @@ func TestEnvironmentNetworkIsolationStatusService_GetFails(t *testing.T) {
 			TestName: "state_this_client_does_not_know",
 			Status:   http.StatusOK,
 			Body:     `{"isolated":true,"state":"PARTIALLY_APPLIED","reason":null}`,
-			Expected: []string{"PARTIALLY_APPLIED is not a valid EnvironmentNetworkIsolationStateEnum"},
+			Expected: []string{"PARTIALLY_APPLIED is not a valid EnvironmentNetworkIsolationStateEnum", "upgrade the Qovery provider to read it"},
 		},
 		{
 			TestName: "reason_this_client_does_not_know",
 			Status:   http.StatusOK,
 			Body:     `{"isolated":true,"state":"NOT_APPLIED","reason":"NEW_REASON"}`,
-			Expected: []string{"NEW_REASON is not a valid EnvironmentNetworkIsolationReasonEnum"},
+			Expected: []string{"NEW_REASON is not a valid EnvironmentNetworkIsolationReasonEnum", "upgrade the Qovery provider to read it"},
 		},
 	}
 
@@ -150,6 +150,9 @@ func TestEnvironmentNetworkIsolationStatusService_GetFails(t *testing.T) {
 			assert.Contains(t, err.Error(), "Could not read environment network isolation status '"+environmentID+"'")
 			for _, expected := range tc.Expected {
 				assert.Contains(t, err.Error(), expected)
+			}
+			if tc.Status != http.StatusOK {
+				assert.NotContains(t, err.Error(), "upgrade the Qovery provider", "an upgrade doesn't help with an API error")
 			}
 		})
 	}
