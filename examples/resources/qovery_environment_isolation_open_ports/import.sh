@@ -1,0 +1,1 @@
+terraform import qovery_environment_isolation_open_ports.my_open_ports "<environment_id>"

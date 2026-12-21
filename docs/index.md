@@ -82,6 +82,7 @@ provider "qovery" {}
 |----------|-------------|
 | `qovery_project` | Manages projects within an organization |
 | `qovery_environment` | Manages environments within a project |
+| `qovery_environment_isolation_open_ports` | Manages the ports open to callers outside an isolated environment |
 
 ### Services
 
