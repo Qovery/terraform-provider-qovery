@@ -1,6 +1,6 @@
 # qovery_environment_network_isolation_status (Data Source)
 
-Reads whether Qovery applies an environment's network isolation now and, when it doesn't, why. Read it in a `check` block, so a state other than `APPLIED` warns instead of failing the plan: see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation).
+Reads whether Qovery applies an environment's network isolation now, and the reason for that state. Read it in a `check` block, so a state other than `APPLIED` warns instead of failing the plan: see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation).
 
 ## Example Usage
 
@@ -26,7 +26,7 @@ check "isolation_applied" {
 
 ### Read-Only
 
-- `isolated` (Boolean) Whether the environment asks for network isolation, the value of its `isolated`.
+- `isolated` (Boolean) Whether the environment asks for network isolation, as its `isolated` setting says. It is not what Qovery applies: `state` tells that.
 - `reason` (String) Why the state is what it is. Null only when `state` is `APPLIED` and every rule is applied.
 	- Can be: `ARGOCD_DISCOVERED`, `BASE_POLICY_ONLY`, `CLUSTER_NOT_SUPPORTED`, `ENGINE_OUTDATED`, `ENGINE_VERSION_UNKNOWN`, `ISOLATION_OFF`, `KILL_SWITCH_ON`, `LAST_DEPLOYMENT_FAILED`, `NEVER_DEPLOYED`, `SETTINGS_CHANGED`.
 - `state` (String) Whether the environment's network isolation is applied: `APPLIED` only when the last successful deploy or restart applied the current rules.
