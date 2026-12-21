@@ -142,9 +142,20 @@ func (r environmentIsolationOpenPortsResource) Read(ctx context.Context, req res
 
 // Update qovery environment isolation open ports resource
 func (r environmentIsolationOpenPortsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan EnvironmentIsolationOpenPorts
+	var plan, state EnvironmentIsolationOpenPorts
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// environment_id replaces only on a known change, so an unknown one plans an update. Writing the
+	// new environment in place would leave the previous one's ports open and untracked.
+	if previous, next := ToString(state.EnvironmentId), ToString(plan.EnvironmentId); previous != next {
+		resp.Diagnostics.AddError(
+			"Error on environment isolation open ports update",
+			fmt.Sprintf("The open ports can't move from environment %s to environment %s in place, and nothing was written. Run terraform apply again: it then replaces the resource, which clears the previous environment's list.", previous, next),
+		)
 		return
 	}
 

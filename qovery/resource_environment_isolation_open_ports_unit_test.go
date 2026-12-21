@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -94,6 +95,30 @@ func TestEnvironmentIsolationOpenPortsSchema(t *testing.T) {
 	assert.True(t, environmentID.Required)
 	assert.Len(t, environmentID.PlanModifiers, 1, "changing the environment replaces the resource")
 	assert.Len(t, environmentID.Validators, 1)
+
+	// An unknown value doesn't replace: Terraform core then stops the apply when the value resolves
+	// to another environment, and Update refuses the move.
+	for name, tc := range map[string]struct {
+		Plan    types.String
+		Replace bool
+	}{
+		"unknown":   {Plan: types.StringUnknown(), Replace: false},
+		"changed":   {Plan: types.StringValue(uuid.NewString()), Replace: true},
+		"unchanged": {Plan: types.StringValue("11111111-1111-1111-1111-111111111111"), Replace: false},
+	} {
+		resp := &planmodifier.StringResponse{PlanValue: tc.Plan}
+		for _, modifier := range environmentID.PlanModifiers {
+			modifier.PlanModifyString(context.Background(), planmodifier.StringRequest{
+				Path:        path.Root("environment_id"),
+				State:       existingEnvironment,
+				Plan:        tfsdk.Plan{Raw: tftypes.NewValue(tftypes.Object{}, map[string]tftypes.Value{})},
+				StateValue:  types.StringValue("11111111-1111-1111-1111-111111111111"),
+				ConfigValue: tc.Plan,
+				PlanValue:   tc.Plan,
+			}, resp)
+		}
+		assert.Equal(t, tc.Replace, resp.RequiresReplace, name)
+	}
 
 	ports, ok := s.Attributes["ports"].(schema.SetNestedAttribute)
 	require.True(t, ok)
@@ -404,4 +429,34 @@ func TestEnvironmentIsolationOpenPortsResource_ImportByEnvironmentID(t *testing.
 	assert.Equal(t, env.ID.String(), model.Id.ValueString())
 	assert.Equal(t, env.ID.String(), model.EnvironmentId.ValueString())
 	assert.Equal(t, remote, openPortsOf(t, readResp.State), "import records the remote list")
+}
+
+// An environment_id unknown at plan time that resolves to another environment reaches Update: it
+// refuses the move before any write, naming both environments.
+func TestEnvironmentIsolationOpenPortsResource_UpdateRefusesAnotherEnvironment(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ports := []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}}
+	previousID := uuid.NewString()
+	next := openPortsEnvironment(t, ports)
+	service := &openPortsService{env: next}
+	r := environmentIsolationOpenPortsResource{service: service}
+	s := schemaFor(t, r)
+	stateRaw := openPortsValue(t, s, previousID, previousID, ports)
+	planRaw := openPortsValue(t, s, next.ID.String(), previousID, ports)
+
+	resp := &resource.UpdateResponse{State: tfsdk.State{Schema: s, Raw: stateRaw}}
+	r.Update(ctx, resource.UpdateRequest{
+		Config: tfsdk.Config{Schema: s, Raw: planRaw},
+		Plan:   tfsdk.Plan{Schema: s, Raw: planRaw},
+		State:  tfsdk.State{Schema: s, Raw: stateRaw},
+	}, resp)
+
+	require.Len(t, resp.Diagnostics.Errors(), 1)
+	detail := resp.Diagnostics.Errors()[0].Detail()
+	assert.Contains(t, detail, previousID)
+	assert.Contains(t, detail, next.ID.String())
+	assert.Zero(t, service.setCalls, "nothing is written")
+	assert.Empty(t, service.cleared)
+	assert.True(t, resp.State.Raw.Equal(stateRaw), "the prior state is kept")
 }
