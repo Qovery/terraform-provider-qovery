@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/pkg/errors"
 
@@ -71,27 +72,50 @@ func (s environmentIsolationOpenPortsService) Clear(ctx context.Context, environ
 		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
 	}
 
-	_, err := s.write(ctx, environmentID, []environment.IsolationOpenPort{})
-	if err != nil && !apierrors.IsErrNotFound(err) {
+	env, err := s.environmentRepository.Get(ctx, environmentID)
+	if apierrors.IsErrNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
+	}
+
+	// Only a 404 counts as gone here: the environment was just read, so a 403 is a refused edit
+	// that would leave the ports open.
+	_, err = s.update(ctx, env, []environment.IsolationOpenPort{})
+	if err != nil && !isStatusNotFound(err) {
 		return errors.Wrap(err, environment.ErrFailedToClearIsolationOpenPorts.Error())
 	}
 
 	return nil
 }
 
-// write sends the ports with the environment's current name and mode: without the mode, Qovery
-// checks the edit against the default environment type, which can refuse it.
 func (s environmentIsolationOpenPortsService) write(ctx context.Context, environmentID string, ports []environment.IsolationOpenPort) (*environment.Environment, error) {
 	env, err := s.environmentRepository.Get(ctx, environmentID)
 	if err != nil {
 		return nil, err
 	}
 
+	return s.update(ctx, env, ports)
+}
+
+// update sends the ports with the environment's current name and mode: without the mode, Qovery
+// checks the edit against the default environment type, which can refuse it.
+func (s environmentIsolationOpenPortsService) update(ctx context.Context, env *environment.Environment, ports []environment.IsolationOpenPort) (*environment.Environment, error) {
+	if env.Mode == environment.ModePreview {
+		return nil, environment.ErrPreviewEnvironmentOpenPorts
+	}
+
 	name := env.Name
 	mode := env.Mode
-	return s.environmentRepository.Update(ctx, environmentID, environment.UpdateRepositoryRequest{
+	return s.environmentRepository.Update(ctx, env.ID.String(), environment.UpdateRepositoryRequest{
 		Name:               &name,
 		Mode:               &mode,
 		IsolationOpenPorts: ports,
 	})
+}
+
+func isStatusNotFound(err error) bool {
+	apiErr := apierrors.NewAPIErrorFromError(err)
+	return apiErr != nil && apiErr.Resp != nil && apiErr.Resp.StatusCode == http.StatusNotFound
 }

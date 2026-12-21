@@ -70,7 +70,7 @@ resource "qovery_environment_isolation_open_ports" "production" {
 - The resource holds the environment's whole list: declare one per environment. Destroying it clears the list, and a destroy that Qovery refuses fails, so no port stays open behind a removed resource.
 - Qovery checks the entries, such as their number and that each service belongs to the environment, and `terraform apply` fails with its message on a list it refuses.
 - When a listed service is deleted outside Terraform, Qovery leaves its entry out, and `terraform apply` fails with a message that names its `service_id`. Remove that entry from `ports`.
-- A preview environment's list can't be managed: Qovery refuses every edit of a preview environment.
+- A preview environment's list can't be managed, as Qovery refuses every edit of a preview environment. An imported preview environment's list can't be destroyed either: remove it from the state with `terraform state rm`.
 
 A change to the list takes effect at the environment's next deploy or restart, as for `isolated`. Open the ports in an apply before the one that turns isolation on, and list the ports resource in the `depends_on` of the environment's `qovery_deployment`, so the deploy starts once the list is written:
 

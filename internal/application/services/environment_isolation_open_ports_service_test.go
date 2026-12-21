@@ -199,6 +199,16 @@ func TestEnvironmentIsolationOpenPortsService_ClearOfAGoneEnvironment(t *testing
 		assert.Empty(t, api.puts)
 	})
 
+	// Qovery answers 403 on an environment that no longer exists, as apierrors.IsNotFound notes.
+	t.Run("get_403", func(t *testing.T) {
+		t.Parallel()
+
+		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+		api.getStatus = http.StatusForbidden
+		require.NoError(t, svc.Clear(context.Background(), api.id))
+		assert.Empty(t, api.puts)
+	})
+
 	t.Run("put_404", func(t *testing.T) {
 		t.Parallel()
 
@@ -208,15 +218,41 @@ func TestEnvironmentIsolationOpenPortsService_ClearOfAGoneEnvironment(t *testing
 	})
 }
 
-// A delete whose PUT fails fails too, so no port stays open behind a removed resource.
+// A delete whose GET or PUT fails, but for a 404, fails too, so no port stays open behind a
+// removed resource.
 func TestEnvironmentIsolationOpenPortsService_ClearRefusedFails(t *testing.T) {
 	t.Parallel()
 
-	api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
-	api.putStatus = http.StatusBadRequest
-	err := svc.Clear(context.Background(), api.id)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
+	t.Run("put_400", func(t *testing.T) {
+		t.Parallel()
+
+		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+		api.putStatus = http.StatusBadRequest
+		err := svc.Clear(context.Background(), api.id)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
+	})
+
+	t.Run("put_403", func(t *testing.T) {
+		t.Parallel()
+
+		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+		api.putStatus = http.StatusForbidden
+		err := svc.Clear(context.Background(), api.id)
+		require.Error(t, err, "the environment was just read: a 403 is a refused edit, not a gone environment")
+		assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
+	})
+
+	t.Run("get_500", func(t *testing.T) {
+		t.Parallel()
+
+		api, svc := newOpenPortsAPI(t, environment.ModeProduction.String())
+		api.getStatus = http.StatusInternalServerError
+		err := svc.Clear(context.Background(), api.id)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), environment.ErrFailedToClearIsolationOpenPorts.Error())
+		assert.Empty(t, api.puts)
+	})
 }
 
 func TestEnvironmentIsolationOpenPortsService_GetOfAGoneEnvironmentIsNotFound(t *testing.T) {
@@ -241,18 +277,18 @@ func TestEnvironmentIsolationOpenPortsService_RefusedSetKeepsQoveryMessage(t *te
 	assert.Contains(t, err.Error(), "isolation_open_ports: service is not a service of this environment")
 }
 
-// Qovery refuses every edit of a preview environment, and the edit request can't carry PREVIEW:
-// the service sends nothing.
+// Qovery refuses every edit of a preview environment: the service sends nothing and says what to do.
 func TestEnvironmentIsolationOpenPortsService_PreviewEnvironmentSendsNothing(t *testing.T) {
 	t.Parallel()
 
 	api, svc := newOpenPortsAPI(t, environment.ModePreview.String())
 
 	_, err := svc.Set(context.Background(), api.id, []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}})
-	require.ErrorContains(t, err, environment.ErrInvalidModeParam.Error())
+	require.ErrorIs(t, err, environment.ErrPreviewEnvironmentOpenPorts)
 
 	err = svc.Clear(context.Background(), api.id)
-	require.ErrorContains(t, err, environment.ErrInvalidModeParam.Error())
+	require.ErrorIs(t, err, environment.ErrPreviewEnvironmentOpenPorts)
+	assert.Contains(t, err.Error(), "terraform state rm")
 
 	assert.Empty(t, api.puts)
 }
