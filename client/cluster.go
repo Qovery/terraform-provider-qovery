@@ -2,6 +2,10 @@ package client
 
 import (
 	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
 
 	"github.com/qovery/qovery-client-go"
 
@@ -213,14 +217,40 @@ func (c *Client) updateCluster(ctx context.Context, organizationID string, clust
 	}, nil
 }
 
+// GetClusterKubeconfig sends the request itself: the generated client asks for
+// `Accept: application/json` because the spec lists a JSON 403 body, and the endpoint only
+// produces `application/x-yaml`.
 func (c *Client) GetClusterKubeconfig(ctx context.Context, organizationID string, clusterID string) (string, *apierrors.APIError) {
-	kubeconfig, res, err := c.api.ClustersAPI.
-		GetClusterKubeconfig(ctx, organizationID, clusterID).
-		Execute()
-	if err != nil || res.StatusCode >= 400 {
+	cfg := c.api.GetConfig()
+	endpoint := cfg.Servers[0].URL + "/organization/" + url.PathEscape(organizationID) + "/cluster/" + url.PathEscape(clusterID) + "/kubeconfig"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", apierrors.NewReadError(apierrors.APIResourceCluster, clusterID, nil, err)
+	}
+	for header, value := range cfg.DefaultHeader {
+		req.Header.Set(header, value)
+	}
+	req.Header.Set("User-Agent", cfg.UserAgent)
+	req.Header.Set("Accept", "application/x-yaml")
+
+	httpClient := cfg.HTTPClient
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	res, err := httpClient.Do(req)
+	if err != nil {
 		return "", apierrors.NewReadError(apierrors.APIResourceCluster, clusterID, res, err)
 	}
-	return kubeconfig, nil
+	if res.StatusCode >= 300 {
+		return "", apierrors.NewReadError(apierrors.APIResourceCluster, clusterID, res, errors.New(res.Status))
+	}
+	defer res.Body.Close()
+
+	kubeconfig, err := io.ReadAll(res.Body)
+	if err != nil {
+		return "", apierrors.NewReadError(apierrors.APIResourceCluster, clusterID, nil, err)
+	}
+	return string(kubeconfig), nil
 }
 
 func (c *Client) SetClusterKubeconfig(ctx context.Context, organizationID string, clusterID string, kubeconfig string) *apierrors.APIError {
