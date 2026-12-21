@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/qovery/qovery-client-go"
 
+	domainapierrors "github.com/qovery/terraform-provider-qovery/internal/domain/apierrors"
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
 	"github.com/qovery/terraform-provider-qovery/qovery/descriptions"
 	"github.com/qovery/terraform-provider-qovery/qovery/validators"
@@ -129,8 +130,15 @@ func (r environmentIsolationOpenPortsResource) Read(ctx context.Context, req res
 		return
 	}
 
+	// Only a real 404 removes the resource: a 403 can be a token that lost access, and a later
+	// destroy must still clear the ports.
 	env, err := r.service.Get(ctx, ToString(state.EnvironmentId))
-	if handleDomainReadNotFound(ctx, resp, err, "Error on environment isolation open ports read") {
+	if domainapierrors.IsErrHTTPNotFound(err) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Error on environment isolation open ports read", err.Error())
 		return
 	}
 
@@ -182,6 +190,16 @@ func (r environmentIsolationOpenPortsResource) Delete(ctx context.Context, req r
 
 // ImportState imports the open ports of an environment using the environment id.
 func (r environmentIsolationOpenPortsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	env, err := r.service.Get(ctx, req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Error on environment isolation open ports import", err.Error())
+		return
+	}
+	if env.Mode == environment.ModePreview {
+		resp.Diagnostics.AddError("Error on environment isolation open ports import", environment.ErrPreviewEnvironmentOpenPortsImport.Error())
+		return
+	}
+
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), req.ID)...)
 }

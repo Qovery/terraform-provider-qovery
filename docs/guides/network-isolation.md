@@ -69,7 +69,7 @@ resource "qovery_environment_isolation_open_ports" "production" {
 - Qovery uses the list only while the environment is isolated.
 - A service's public TCP and UDP ports are already open: list only the ports that must take connections from outside the environment without being public.
 - For an agent that runs on the cluster, such as a monitoring or logging agent, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead.
-- The resource holds the environment's whole list: declare one per environment. Destroying it clears the list, and a destroy that Qovery refuses fails, so no port stays open behind a removed resource.
+- The resource holds the environment's whole list: declare one per environment. Destroying it clears the list, and a destroy that Qovery refuses fails, so no port stays open behind a removed resource. Only a 404 counts as an environment already gone: a 403, such as a token that lost access to the environment, fails the refresh and the destroy and keeps the resource in the state.
 - Qovery checks the entries, such as their number and that each service belongs to the environment, and `terraform apply` fails with its message on a list it refuses.
 - When a listed service is deleted outside Terraform, Qovery leaves its entry out, and `terraform apply` fails with a message that names its `service_id`. Remove that entry from `ports`.
 - Pointing the resource at an environment created or replaced in the same apply can fail once with Terraform's "Provider produced inconsistent final plan" error. Nothing is written, and the next `terraform apply` replaces the resource.
