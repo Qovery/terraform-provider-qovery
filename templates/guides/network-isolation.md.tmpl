@@ -112,7 +112,7 @@ check "production_isolation_applied" {
 
 - In a `check` block, a failed assertion is a warning: the plan and the apply go on. So is a failed read, such as a state or a reason that a later Qovery version adds and this provider version can't read. Outside a `check` block, a failed read fails the plan.
 - `depends_on` on the deployment reads the status once the apply has deployed the environment.
-- `state` says `APPLIED` only when the environment's last successful deploy or restart applied the current rules. After a change to `isolated`, to the open ports or to the cluster's isolation keys, it says `PENDING_REDEPLOY` until the next deploy or restart, except in the cases the table below lists.
+- `state` says `APPLIED` only when the environment's last successful deploy or restart applied the current rules. After a change to `isolated`, to the open ports, or to the cluster's `network.isolation.allowed_namespaces` or `network.isolation.allowed_cidrs`, it says `PENDING_REDEPLOY` until the next deploy or restart, except in the cases the table below lists.
 - `reason` is null only when `state` is `APPLIED` and every rule is applied.
 
 | `reason` | `state` | Meaning |
@@ -123,7 +123,7 @@ check "production_isolation_applied" {
 | `CLUSTER_NOT_SUPPORTED` | `NOT_APPLIED` | The cluster's kind doesn't support isolation. |
 | `ARGOCD_DISCOVERED` | `NOT_APPLIED` | The environment has apps discovered by ArgoCD, whose workloads can run outside its namespace. |
 | `NEVER_DEPLOYED` | `PENDING_REDEPLOY` | No deploy or restart since the environment was created. |
-| `SETTINGS_CHANGED` | `PENDING_REDEPLOY` | `isolated`, the open ports or the cluster's isolation keys changed since the last deploy or restart. |
+| `SETTINGS_CHANGED` | `PENDING_REDEPLOY` | `isolated`, the open ports, or the cluster's `network.isolation.allowed_namespaces` or `network.isolation.allowed_cidrs` changed since the last deploy or restart. |
 | `LAST_DEPLOYMENT_FAILED` | `PENDING_REDEPLOY` | The last deploy or restart failed. |
 | `ENGINE_OUTDATED` | `PENDING_REDEPLOY` | The last deploy or restart ran on an engine that doesn't apply isolation: update the engine, then redeploy the environment. |
 | `ENGINE_VERSION_UNKNOWN` | `UNKNOWN` | Qovery can't compare the engine version of the last deploy. |
