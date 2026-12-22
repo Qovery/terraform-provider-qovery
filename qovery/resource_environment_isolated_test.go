@@ -368,7 +368,7 @@ func TestEnvironmentResource_UpdateSendsTheConfigValue(t *testing.T) {
 		t.Run(tc.TestName, func(t *testing.T) {
 			t.Parallel()
 
-			env := newIsolationTestEnvironment(t, tc.Planned, nil)
+			env := newIsolationTestEnvironment(t, tc.Planned, []environment.IsolationOpenPort{{ServiceID: uuid.NewString(), Port: 8080, Protocol: "TCP"}})
 			service := &isolationEnvironmentService{env: env}
 			r := environmentResource{environmentService: service}
 			s := schemaFor(t, r)
@@ -397,6 +397,7 @@ func TestEnvironmentResource_UpdateSendsTheConfigValue(t *testing.T) {
 			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
 			assert.Equal(t, tc.Expected, service.updated.EnvironmentUpdateRequest.Isolated)
+			assert.Nil(t, service.updated.EnvironmentUpdateRequest.IsolationOpenPorts, "qovery_environment keeps the ports qovery_environment_isolation_open_ports manages")
 			var state types.Bool
 			require.False(t, resp.State.GetAttribute(ctx, path.Root("isolated"), &state).HasError())
 			assert.Equal(t, types.BoolValue(tc.Planned), state)

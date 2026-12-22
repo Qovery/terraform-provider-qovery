@@ -36,6 +36,7 @@ type ClientEnum interface {
 		qovery.DatabaseAccessibilityEnum |
 		qovery.DatabaseModeEnum |
 		qovery.DatabaseTypeEnum |
+		qovery.EnvironmentNetworkIsolationPortProtocolEnum |
 		qovery.KubernetesEnum |
 		qovery.PlanEnum |
 		qovery.PortProtocolEnum |

@@ -1,7 +1,10 @@
 package qovery
 
 import (
+	"context"
+
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
@@ -26,4 +29,29 @@ func fromIsolationOpenPorts(ports []environment.IsolationOpenPort) types.Set {
 		}))
 	}
 	return types.SetValueMust(isolationOpenPortObjectType, elements)
+}
+
+type isolationOpenPortModel struct {
+	ServiceID types.String `tfsdk:"service_id"`
+	Port      types.Int64  `tfsdk:"port"`
+	Protocol  types.String `tfsdk:"protocol"`
+}
+
+// toIsolationOpenPorts returns the ports of the set, never nil: an empty list clears them.
+func toIsolationOpenPorts(ctx context.Context, set types.Set) ([]environment.IsolationOpenPort, diag.Diagnostics) {
+	var models []isolationOpenPortModel
+	diags := set.ElementsAs(ctx, &models, false)
+	if diags.HasError() {
+		return nil, diags
+	}
+
+	ports := make([]environment.IsolationOpenPort, 0, len(models))
+	for _, m := range models {
+		ports = append(ports, environment.IsolationOpenPort{
+			ServiceID: ToString(m.ServiceID),
+			Port:      ToInt32(m.Port),
+			Protocol:  ToString(m.Protocol),
+		})
+	}
+	return ports, diags
 }

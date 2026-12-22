@@ -2,7 +2,7 @@
 page_title: "Network isolation - Qovery Provider"
 subcategory: ""
 description: |-
-  How to isolate an environment from the other environments of its cluster, and the cluster settings that control isolation.
+  How to isolate an environment from the other environments of its cluster, open chosen ports while it is isolated, and the cluster settings that control isolation.
 ---
 
 # Network isolation
@@ -44,6 +44,50 @@ Qovery refuses to turn isolation on while the cluster's engine doesn't apply iso
 A change to `isolated` takes effect at the environment's next deploy or restart. A deployment already queued keeps the previous value.
 
 During an apply, the provider redeploys the environment only when its variables or secrets change. A change to `isolated` alone waits for the next deploy or restart of the environment.
+
+## Opening ports while isolated
+
+`qovery_environment_isolation_open_ports` opens chosen ports of the environment's services to callers outside the environment while it is isolated:
+
+```terraform
+resource "qovery_environment_isolation_open_ports" "production" {
+  environment_id = qovery_environment.production.id
+
+  ports = [
+    {
+      service_id = qovery_container.api.id
+      port       = 8080
+      protocol   = "TCP"
+    },
+  ]
+}
+```
+
+- Each entry opens one port of one service, the port its pods listen on, to every pod of the cluster and to any address that can reach the pods. The other services of the environment don't get it.
+- Qovery uses the list only while the environment is isolated.
+- A service's public TCP and UDP ports are already open: list only the ports that must take connections from outside the environment without being public.
+- For an agent that runs on the cluster, such as a monitoring or logging agent, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead.
+- The resource holds the environment's whole list: declare one per environment. Destroying it clears the list, and a destroy that Qovery refuses fails, so no port stays open behind a removed resource. Only a 404 counts as an environment already gone: a 403, such as a token that lost access to the environment, fails the refresh and the destroy and keeps the resource in the state.
+- Qovery checks the entries, such as their number and that each service belongs to the environment, and `terraform apply` fails with its message on a list it refuses.
+- When a listed service is deleted outside Terraform, Qovery leaves its entry out, and `terraform apply` fails with a message that names its `service_id`. Remove that entry from `ports`.
+- Pointing the resource at an environment created or replaced in the same apply can fail once with Terraform's "Provider produced inconsistent final plan" error. Nothing is written, and the next `terraform apply` replaces the resource.
+- A preview environment's list can't be managed, as Qovery refuses every edit of a preview environment: apply and destroy both fail. Drop the resource with `terraform state rm`, which leaves the environment's ports as they are.
+
+A change to the list takes effect at the environment's next deploy or restart, as for `isolated`. Open the ports in an apply before the one that turns isolation on, and list the ports resource in the `depends_on` of the environment's `qovery_deployment`, so the deploy starts once the list is written:
+
+```terraform
+resource "qovery_deployment" "production" {
+  environment_id = qovery_environment.production.id
+  desired_state  = "RUNNING"
+
+  depends_on = [
+    qovery_container.api,
+    qovery_environment_isolation_open_ports.production,
+  ]
+}
+```
+
+When one apply adds ports, turns isolation on and changes the environment's variables, the redeploy that the variable change starts can run before the ports are written. The environment is then isolated with those ports closed until its next deploy or restart.
 
 ## Cluster settings
 
