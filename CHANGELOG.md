@@ -14,7 +14,7 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
-## [1.18.0] - 2026-12-21
+## [1.18.0] - 2026-12-22
 
 ### Added
 
