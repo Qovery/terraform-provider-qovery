@@ -48,6 +48,16 @@ type Environment struct {
 	ExternalSecrets             variable.ExternalSecrets
 	ExternalSecretFiles         variable.ExternalSecretFiles
 	OnDemandPreview             *bool
+	Isolated                    *bool
+	IsolationOpenPorts          []IsolationOpenPort
+}
+
+// IsolationOpenPort is a port of one service of the environment that takes new connections from
+// outside the environment while it is isolated.
+type IsolationOpenPort struct {
+	ServiceID string
+	Port      int32
+	Protocol  string
 }
 
 // Validate returns an error to tell whether the Environment domain model is valid or not.

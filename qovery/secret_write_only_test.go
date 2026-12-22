@@ -68,10 +68,12 @@ func TestSecretsSchemaMatchesTheModels(t *testing.T) {
 		Resource   resource.Resource
 		DataSource datasource.DataSource
 		NewModel   func() any
+		// NewDataSourceModel is set when the data source reads into a model of its own.
+		NewDataSourceModel func() any
 	}{
 		{TestName: "application", Resource: applicationResource{}, DataSource: applicationDataSource{}, NewModel: func() any { return &Application{} }},
 		{TestName: "container", Resource: containerResource{}, DataSource: containerDataSource{}, NewModel: func() any { return &Container{} }},
-		{TestName: "environment", Resource: environmentResource{}, DataSource: environmentDataSource{}, NewModel: func() any { return &Environment{} }},
+		{TestName: "environment", Resource: environmentResource{}, DataSource: environmentDataSource{}, NewModel: func() any { return &Environment{} }, NewDataSourceModel: func() any { return &environmentDataSourceModel{} }},
 		{TestName: "helm", Resource: helmResource{}, DataSource: helmDataSource{}, NewModel: func() any { return &Helm{} }},
 		{TestName: "job", Resource: jobResource{}, DataSource: jobDataSource{}, NewModel: func() any { return &Job{} }},
 		{TestName: "project", Resource: projectResource{}, DataSource: projectDataSource{}, NewModel: func() any { return &Project{} }},
@@ -91,7 +93,11 @@ func TestSecretsSchemaMatchesTheModels(t *testing.T) {
 			dataSourceResp := &datasource.SchemaResponse{}
 			tc.DataSource.Schema(ctx, datasource.SchemaRequest{}, dataSourceResp)
 			require.False(t, dataSourceResp.Diagnostics.HasError())
-			got = roundTripSecrets(t, tfsdk.State{Schema: dataSourceResp.Schema}, tc.NewModel(), secretsForDataSource(secrets))
+			newDataSourceModel := tc.NewModel
+			if tc.NewDataSourceModel != nil {
+				newDataSourceModel = tc.NewDataSourceModel
+			}
+			got = roundTripSecrets(t, tfsdk.State{Schema: dataSourceResp.Schema}, newDataSourceModel(), secretsForDataSource(secrets))
 			assert.Len(t, got.Elements(), 2)
 		})
 	}

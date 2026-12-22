@@ -11,6 +11,9 @@ import "fmt"
 // lists the attributes that keep their value when removed.
 const managingChangesGuideURL = "https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/managing-changes"
 
+// networkIsolationGuideURL is the Registry guide that explains environment network isolation.
+const networkIsolationGuideURL = "https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation"
+
 // Sentences appended to the description of the attributes that keep their value when removed
 // from the configuration. Each one is a documented exception to the config-is-source-of-truth
 // rule, listed in the managing-changes guide.

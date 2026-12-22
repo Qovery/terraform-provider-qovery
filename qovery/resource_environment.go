@@ -67,7 +67,7 @@ func (r environmentResource) Schema(_ context.Context, _ resource.SchemaRequest,
 	secretOverrides := variableListDescriptions("secret_overrides", "environment")
 
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a Qovery environment: an isolated set of services of a project, deployed to one cluster.",
+		MarkdownDescription: "Manages a Qovery environment: a group of services of a project, deployed together to one cluster.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: idDescription("environment"),
@@ -118,6 +118,16 @@ func (r environmentResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				// plans the null prior of a state written before the attribute existed.
 				PlanModifiers: []planmodifier.Bool{
 					FalseOnCreateBool(),
+					boolplanmodifier.UseNonNullStateForUnknown(),
+				},
+			},
+			"isolated": schema.BoolAttribute{
+				MarkdownDescription: environmentIsolatedDescription + environmentIsolatedRemovalNote,
+				Optional:            true,
+				Computed:            true,
+				// Documented exception to the config-is-source-of-truth rule: removal keeps the value.
+				// No default: an unset value is unknown on create, and Qovery takes the cluster's.
+				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
@@ -359,7 +369,12 @@ func (r environmentResource) Update(ctx context.Context, req resource.UpdateRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	request, err := plan.toUpdateEnvironmentRequest(state, secretValuesWo, configOnDemandPreview)
+	var configIsolated types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("isolated"), &configIsolated)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	request, err := plan.toUpdateEnvironmentRequest(state, secretValuesWo, configOnDemandPreview, configIsolated)
 	if err != nil {
 		resp.Diagnostics.AddError(err.Error(), err.Error())
 		return

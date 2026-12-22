@@ -18,6 +18,7 @@ const (
 	ScopeHelm            Scope = "HELM"
 	ScopeTerraform       Scope = "TERRAFORM"
 	ScopeAgenticWorkflow Scope = "AGENTIC_WORKFLOW"
+	ScopeBuild           Scope = "BUILD"
 )
 
 // AllowedScopeValues contains all the valid values of a Scope.
@@ -31,6 +32,7 @@ var AllowedScopeValues = []Scope{
 	ScopeHelm,
 	ScopeTerraform,
 	ScopeAgenticWorkflow,
+	ScopeBuild,
 }
 
 // String returns the string value of a Scope.

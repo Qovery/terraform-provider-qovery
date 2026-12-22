@@ -47,6 +47,16 @@ resource "qovery_cluster" "my_cluster" {
       }
     }
   }
+
+  # Network isolation: new environments start isolated, and the monitoring namespace and two IP
+  # ranges may still reach them. The ranges are documentation examples: replace them with yours.
+  # Removing a key keeps its value: write false or [] to reset it.
+  advanced_settings_json = jsonencode({
+    "network.isolation.new_environments_isolated" = true
+    "network.isolation.disable_all_policies"      = false
+    "network.isolation.allowed_namespaces"        = ["monitoring"]
+    "network.isolation.allowed_cidrs"             = ["192.0.2.0/24", "198.51.100.0/24"]
+  })
 }
 
 # AWS (EKS) with restricted permissions: the cluster credentials have restricted permissions, and the

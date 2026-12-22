@@ -22,7 +22,10 @@ import (
 
 // The framework's UseStateForUnknown modifiers have unexported concrete types,
 // so we identify them by their Description() string — the only stable signal.
-const useStateForUnknownDescription = "Once set, the value of this attribute in state will not change."
+const (
+	useStateForUnknownDescription        = "Once set, the value of this attribute in state will not change."
+	useNonNullStateForUnknownDescription = "Once set to a non-null value, the value of this attribute in state will not change."
+)
 
 func preservesState(m planmodifier.Describer) bool {
 	switch m.(type) {
@@ -47,7 +50,8 @@ func preservesState(m planmodifier.Describer) bool {
 		falseOnCreateBoolModifier:
 		return true
 	}
-	return m.Description(context.Background()) == useStateForUnknownDescription
+	description := m.Description(context.Background())
+	return description == useStateForUnknownDescription || description == useNonNullStateForUnknownDescription
 }
 
 func anyPreservesState[M planmodifier.Describer](mods []M) bool {

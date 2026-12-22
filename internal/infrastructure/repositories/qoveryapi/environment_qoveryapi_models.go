@@ -14,13 +14,33 @@ func newDomainEnvironmentFromQovery(e *qovery.Environment) (*environment.Environ
 		return nil, variable.ErrNilVariable
 	}
 
-	return environment.NewEnvironment(environment.NewEnvironmentParams{
+	env, err := environment.NewEnvironment(environment.NewEnvironmentParams{
 		EnvironmentID: e.Id,
 		ProjectID:     e.Project.Id,
 		ClusterID:     e.ClusterId,
 		Name:          e.Name,
 		Mode:          string(e.Mode),
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	env.Isolated = e.Isolated
+	env.IsolationOpenPorts = newDomainIsolationOpenPortsFromQovery(e.IsolationOpenPorts)
+
+	return env, nil
+}
+
+func newDomainIsolationOpenPortsFromQovery(ports []qovery.EnvironmentNetworkIsolationOpenPort) []environment.IsolationOpenPort {
+	openPorts := make([]environment.IsolationOpenPort, 0, len(ports))
+	for _, p := range ports {
+		openPorts = append(openPorts, environment.IsolationOpenPort{
+			ServiceID: p.ServiceId,
+			Port:      p.Port,
+			Protocol:  string(p.Protocol),
+		})
+	}
+	return openPorts
 }
 
 // newQoveryEnvironmentVariableRequestFromDomain takes the domain request variable.UpsertRequest and turns it into a qovery.EnvironmentVariableRequest to make the api call.
@@ -31,9 +51,10 @@ func newQoveryCreateEnvironmentRequestFromDomain(request environment.CreateRepos
 	}
 
 	return &qovery.CreateEnvironmentRequest{
-		Name:    request.Name,
-		Cluster: request.ClusterID,
-		Mode:    mode,
+		Name:     request.Name,
+		Cluster:  request.ClusterID,
+		Mode:     mode,
+		Isolated: request.Isolated,
 	}, nil
 }
 
@@ -44,9 +65,11 @@ func newQoveryEnvironmentEditRequestFromDomain(request environment.UpdateReposit
 		return nil, err
 	}
 
+	// IsolationOpenPorts stays nil, which Qovery reads as keep: qovery_environment never writes the ports.
 	return &qovery.EnvironmentEditRequest{
-		Name: request.Name,
-		Mode: mode,
+		Name:     request.Name,
+		Mode:     mode,
+		Isolated: request.Isolated,
 	}, nil
 }
 

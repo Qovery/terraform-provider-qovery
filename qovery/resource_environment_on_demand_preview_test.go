@@ -88,11 +88,11 @@ func TestEnvironmentUpdateRequestOnDemandPreviewFollowsConfig(t *testing.T) {
 
 	plan := Environment{Name: types.StringValue("staging"), Mode: types.StringValue("DEVELOPMENT"), OnDemandPreview: types.BoolValue(true)}
 
-	request, err := plan.toUpdateEnvironmentRequest(Environment{}, nil, types.BoolNull())
+	request, err := plan.toUpdateEnvironmentRequest(Environment{}, nil, types.BoolNull(), types.BoolNull())
 	require.NoError(t, err)
 	assert.Nil(t, request.OnDemandPreview, "an omitted attribute plans the prior value, which must not be written")
 
-	request, err = plan.toUpdateEnvironmentRequest(Environment{}, nil, types.BoolValue(true))
+	request, err = plan.toUpdateEnvironmentRequest(Environment{}, nil, types.BoolValue(true), types.BoolNull())
 	require.NoError(t, err)
 	require.NotNil(t, request.OnDemandPreview)
 	assert.True(t, *request.OnDemandPreview)

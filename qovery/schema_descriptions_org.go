@@ -42,6 +42,14 @@ const (
 
 	environmentOnDemandPreviewDescription = "Whether the preview environments of this environment start on request: when a pull request opens, Qovery comments the commands that start the preview instead of starting it. It has an effect only when a service of the environment has `auto_preview = true`."
 	environmentOnDemandPreviewRemovalNote = " Set to `false` on creation when omitted. Removing it from the configuration keeps the current value."
+
+	environmentIsolatedDescription = "Whether the environment asks for network isolation: Qovery blocks new incoming connections from other environments and leaves outgoing traffic untouched. It says what is asked, not what the cluster applies: see the [network isolation guide](" + networkIsolationGuideURL + ")."
+	environmentIsolatedRemovalNote = " When omitted on creation, it takes the cluster's `network.isolation.new_environments_isolated`. Removing it from the configuration keeps the current value: set `false` to turn isolation off."
+
+	environmentIsolationOpenPortsDescription = "Ports of the environment's services that take new connections from outside the environment while it is isolated: each one is reachable from every pod of the cluster and from any address that can reach the pods. See the [network isolation guide](" + networkIsolationGuideURL + ")."
+	environmentIsolationOpenPortServiceID    = "ID of a service of the environment."
+	environmentIsolationOpenPortPort         = "Port the service's pods listen on."
+	environmentIsolationOpenPortProtocol     = "Transport protocol of the port."
 )
 
 // Annotations and labels groups.

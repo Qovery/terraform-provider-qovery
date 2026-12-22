@@ -30,6 +30,7 @@ The Qovery API gives Terraform no way to plan the reset of a few attributes. Rem
 - `ports.is_default` on `qovery_application`, `qovery_container` and `qovery_helm`: Qovery always marks one port as the default, and picks one when the configuration does not.
 - `git_repository.branch` on `qovery_application` and `source.git_repository.branch` on `qovery_helm`: an omitted branch is the repository's default branch, which only Qovery resolves. Changing the repository URL while the branch is omitted resolves the default branch of the new repository.
 - `blueprint_id` on `qovery_helm` and `qovery_terraform_service`: Qovery records it only when it creates the service, so changing it afterwards fails at plan time.
+- `isolated` on `qovery_environment`: when omitted on creation, Qovery takes the cluster's default, so removing it keeps the current value. Write `false` to turn isolation off, as the [Network isolation](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation) guide explains.
 - `advanced_settings_json`, described below.
 
 ## Advanced settings

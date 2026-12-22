@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/qovery/terraform-provider-qovery/internal/domain/environment"
@@ -18,6 +19,13 @@ var _ datasource.DataSourceWithConfigure = &environmentDataSource{}
 
 type environmentDataSource struct {
 	environmentService environment.Service
+}
+
+// environmentDataSourceModel extends the resource's model with the attributes only the data
+// source reads.
+type environmentDataSourceModel struct {
+	Environment
+	IsolationOpenPorts types.Set `tfsdk:"isolation_open_ports"`
 }
 
 func newEnvironmentDataSource() datasource.DataSource {
@@ -89,6 +97,21 @@ func (r environmentDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 			"on_demand_preview": schema.BoolAttribute{
 				MarkdownDescription: environmentOnDemandPreviewDescription,
 				Computed:            true,
+			},
+			"isolated": schema.BoolAttribute{
+				MarkdownDescription: environmentIsolatedDescription,
+				Computed:            true,
+			},
+			"isolation_open_ports": schema.SetNestedAttribute{
+				MarkdownDescription: environmentIsolationOpenPortsDescription,
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"service_id": schema.StringAttribute{MarkdownDescription: environmentIsolationOpenPortServiceID, Computed: true},
+						"port":       schema.Int64Attribute{MarkdownDescription: environmentIsolationOpenPortPort, Computed: true},
+						"protocol":   schema.StringAttribute{MarkdownDescription: environmentIsolationOpenPortProtocol, Computed: true},
+					},
+				},
 			},
 			"built_in_environment_variables": schema.ListNestedAttribute{
 				MarkdownDescription: builtInEnvVars.List,
@@ -357,7 +380,7 @@ func (r environmentDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 // Read qovery environment data source
 func (d environmentDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	// Get current state
-	var data Environment
+	var data environmentDataSourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -370,7 +393,10 @@ func (d environmentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	state := convertDomainEnvironmentToEnvironment(ctx, data, env)
+	state := environmentDataSourceModel{
+		Environment:        convertDomainEnvironmentToEnvironment(ctx, data.Environment, env),
+		IsolationOpenPorts: fromIsolationOpenPorts(env.IsolationOpenPorts),
+	}
 	// The data source has no value_wo and value_wo_version.
 	state.Secrets = secretsForDataSource(state.Secrets)
 	tflog.Trace(ctx, "read environment", map[string]any{"environment_id": state.Id.ValueString()})

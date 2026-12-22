@@ -29,6 +29,7 @@ type Environment struct {
 	ExternalSecrets              types.Set    `tfsdk:"external_secrets"`
 	ExternalSecretFiles          types.Set    `tfsdk:"external_secret_files"`
 	OnDemandPreview              types.Bool   `tfsdk:"on_demand_preview"`
+	Isolated                     types.Bool   `tfsdk:"isolated"`
 }
 
 func (e Environment) EnvironmentVariableList() EnvironmentVariableList {
@@ -88,6 +89,7 @@ func (e Environment) toCreateEnvironmentRequest(secretValuesWo writeOnlySecretVa
 			Name:      ToString(e.Name),
 			ClusterID: ToStringPointer(e.ClusterId),
 			Mode:      mode,
+			Isolated:  ToBoolPointer(e.Isolated),
 		},
 		EnvironmentVariables:         e.EnvironmentVariableList().diffRequest(nil),
 		EnvironmentVariableAliases:   e.EnvironmentVariableAliasesList().diffRequest(nil),
@@ -104,9 +106,9 @@ func (e Environment) toCreateEnvironmentRequest(secretValuesWo writeOnlySecretVa
 }
 
 // toUpdateEnvironmentRequest builds the request from the plan. secretValuesWo holds the
-// secrets[].value_wo read from the config. configOnDemandPreview is the config value: the plan
-// holds the prior value when it is omitted, which must not be written.
-func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesWo writeOnlySecretValues, configOnDemandPreview types.Bool) (*environment.UpdateServiceRequest, error) {
+// secrets[].value_wo read from the config. configOnDemandPreview and configIsolated are the config
+// values: the plan holds the prior value when one is omitted, which must not be written.
+func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesWo writeOnlySecretValues, configOnDemandPreview types.Bool, configIsolated types.Bool) (*environment.UpdateServiceRequest, error) {
 	var mode *environment.Mode
 	if !e.Mode.IsNull() {
 		m, err := environment.NewModeFromString(ToString(e.Mode))
@@ -118,8 +120,9 @@ func (e Environment) toUpdateEnvironmentRequest(state Environment, secretValuesW
 
 	return &environment.UpdateServiceRequest{
 		EnvironmentUpdateRequest: environment.UpdateRepositoryRequest{
-			Name: ToStringPointer(e.Name),
-			Mode: mode,
+			Name:     ToStringPointer(e.Name),
+			Mode:     mode,
+			Isolated: ToBoolPointer(configIsolated),
 		},
 		EnvironmentVariables:         e.EnvironmentVariableList().diffRequest(state.EnvironmentVariableList()),
 		EnvironmentVariableAliases:   e.EnvironmentVariableAliasesList().diffRequest(state.EnvironmentVariableAliasesList()),
@@ -154,6 +157,7 @@ func convertDomainEnvironmentToEnvironment(ctx context.Context, state Environmen
 		ExternalSecrets:              convertDomainExternalSecretsToExternalSecretList(env.ExternalSecrets, state.ExternalSecrets, variable.ScopeEnvironment).toTerraformSet(ctx),
 		ExternalSecretFiles:          convertDomainExternalSecretFilesToExternalSecretFileList(env.ExternalSecretFiles, state.ExternalSecretFiles, variable.ScopeEnvironment).toTerraformSet(ctx),
 		OnDemandPreview:              FromBoolPointer(env.OnDemandPreview),
+		Isolated:                     FromBoolPointer(env.Isolated),
 	}
 }
 
