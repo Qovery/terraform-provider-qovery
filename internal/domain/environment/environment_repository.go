@@ -18,6 +18,7 @@ type Repository interface {
 	Exists(ctx context.Context, environmentId string) bool
 	GetOnDemandPreview(ctx context.Context, environmentID string) (bool, error)
 	SetOnDemandPreview(ctx context.Context, environmentID string, onDemandPreview bool) error
+	GetNetworkIsolationStatus(ctx context.Context, environmentID string) (*NetworkIsolationStatus, error)
 }
 
 // CreateRepositoryRequest represents the parameters needed to create an Environment.

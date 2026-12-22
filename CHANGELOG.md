@@ -14,6 +14,8 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-21
+
 ### Added
 
 - `qovery_environment.isolated` asks for network isolation: once the cluster applies it, the
@@ -26,6 +28,10 @@ explained in the matching upgrade guide.
 - `qovery_environment_isolation_open_ports` opens chosen ports of an environment's services to
   callers outside the environment while it is isolated. It holds the environment's whole list, and
   destroying it clears the list. (FAC-327)
+- The `qovery_environment_network_isolation_status` data source reads whether Qovery applies an
+  environment's network isolation now, and the reason for that state: `reason` is set whenever
+  isolation isn't applied, and also with `APPLIED` on a catalog-managed cluster
+  (`BASE_POLICY_ONLY`). (FAC-327)
 
 ## [1.17.1] - 2026-12-14
 
@@ -822,7 +828,8 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.1...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.15.0...v1.16.0

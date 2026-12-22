@@ -43,6 +43,20 @@ func newDomainIsolationOpenPortsFromQovery(ports []qovery.EnvironmentNetworkIsol
 	return openPorts
 }
 
+func newDomainNetworkIsolationStatusFromQovery(s *qovery.EnvironmentNetworkIsolationStatusResponse) *environment.NetworkIsolationStatus {
+	var reason *string
+	if r := s.Reason.Get(); r != nil {
+		value := string(*r)
+		reason = &value
+	}
+
+	return &environment.NetworkIsolationStatus{
+		Isolated: s.Isolated,
+		State:    string(s.State),
+		Reason:   reason,
+	}
+}
+
 // newQoveryEnvironmentVariableRequestFromDomain takes the domain request variable.UpsertRequest and turns it into a qovery.EnvironmentVariableRequest to make the api call.
 func newQoveryCreateEnvironmentRequestFromDomain(request environment.CreateRepositoryRequest) (*qovery.CreateEnvironmentRequest, error) {
 	mode, err := newQoveryCreateEnvironmentModeEnumFromDomain(request.Mode)

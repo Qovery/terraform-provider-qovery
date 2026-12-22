@@ -58,6 +58,7 @@ type Services struct {
 	ContainerRegistry               registry.Service
 	Environment                     environment.Service
 	EnvironmentIsolationOpenPorts   environment.IsolationOpenPortsService
+	EnvironmentIsolationStatus      environment.NetworkIsolationStatusService
 	DeploymentStage                 deploymentstage.Service
 	Deployment                      newdeployment.Service
 	GitToken                        gittoken.Service
@@ -214,6 +215,11 @@ func New(configs ...Configuration) (*Services, error) {
 		return nil, err
 	}
 
+	environmentNetworkIsolationStatusService, err := NewEnvironmentNetworkIsolationStatusService(services.repos.Environment)
+	if err != nil {
+		return nil, err
+	}
+
 	deploymentStageService, err := NewDeploymentStageService(services.repos.DeploymentStage)
 	if err != nil {
 		return nil, err
@@ -311,6 +317,7 @@ func New(configs ...Configuration) (*Services, error) {
 	services.ContainerRegistry = containerRegistryService
 	services.Environment = environmentService
 	services.EnvironmentIsolationOpenPorts = environmentIsolationOpenPortsService
+	services.EnvironmentIsolationStatus = environmentNetworkIsolationStatusService
 	services.DeploymentStage = deploymentStageService
 	services.Deployment = deploymentService
 	services.GitToken = gitTokenService

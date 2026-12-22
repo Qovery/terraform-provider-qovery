@@ -2,6 +2,7 @@ package qoveryapi
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/qovery/qovery-client-go"
 
@@ -124,6 +125,26 @@ func (c environmentQoveryAPI) SetOnDemandPreview(ctx context.Context, environmen
 	}
 
 	return nil
+}
+
+// GetNetworkIsolationStatus calls Qovery's API to read whether the environment's network isolation is applied.
+func (c environmentQoveryAPI) GetNetworkIsolationStatus(ctx context.Context, environmentID string) (*environment.NetworkIsolationStatus, error) {
+	status, resp, err := c.client.EnvironmentMainCallsAPI.
+		GetEnvironmentNetworkIsolationStatus(ctx, environmentID).
+		Execute()
+	if err != nil && resp != nil && resp.StatusCode < 300 {
+		// A 2xx that fails to decode holds a state or a reason added to Qovery after this client.
+		err = fmt.Errorf("%w: upgrade the Qovery provider to read it", err)
+	}
+	if err != nil || resp.StatusCode >= 400 {
+		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, err)
+	}
+	// The client decodes a body of null, or no body, as a nil status without an error.
+	if status == nil {
+		return nil, apierrors.NewReadAPIError(apierrors.APIResourceEnvironmentNetworkIsolationStatus, environmentID, resp, environment.ErrEmptyNetworkIsolationStatus)
+	}
+
+	return newDomainNetworkIsolationStatusFromQovery(status), nil
 }
 
 func (c environmentQoveryAPI) getDeploymentRule(ctx context.Context, environmentID string) (*qovery.EnvironmentDeploymentRule, error) {
