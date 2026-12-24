@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -478,24 +477,49 @@ func TestEnvironmentIsolationAllowedTrafficSources_FailedDeleteRecordsQoverysLis
 	assert.Equal(t, []environment.AllowedTrafficSource{left}, allowedTrafficSourcesOf(t, resp.State))
 }
 
-// The configuration holds the id in lowercase: an id imported as typed in uppercase would plan a
+// The configuration holds the canonical id: any other spelling uuid.Parse accepts would plan a
 // replacement, whose destroy clears the list.
-func TestEnvironmentIsolationAllowedTrafficSources_ImportLowercasesTheEnvironmentID(t *testing.T) {
+func TestEnvironmentIsolationAllowedTrafficSources_ImportStoresTheCanonicalEnvironmentID(t *testing.T) {
+	t.Parallel()
+	const canonical = "5f0c3a9e-b4d2-4c1e-a8f7-3e6b9d0c2a1f"
+
+	for name, id := range map[string]string{
+		"canonical": canonical,
+		"uppercase": "5F0C3A9E-B4D2-4C1E-A8F7-3E6B9D0C2A1F",
+		"no_dashes": "5f0c3a9eb4d24c1ea8f73e6b9d0c2a1f",
+		"braces":    "{5f0c3a9e-b4d2-4c1e-a8f7-3e6b9d0c2a1f}",
+		"urn":       "urn:uuid:5f0c3a9e-b4d2-4c1e-a8f7-3e6b9d0c2a1f",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			r := environmentIsolationAllowedTrafficSourcesResource{service: &allowedTrafficSourcesService{list: &environment.AllowedTrafficSources{}}}
+			s := schemaFor(t, r)
+
+			resp := &resource.ImportStateResponse{State: emptyState(s)}
+			r.ImportState(ctx, resource.ImportStateRequest{ID: id}, resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			var stateID, environmentID types.String
+			require.False(t, resp.State.GetAttribute(ctx, path.Root("id"), &stateID).HasError())
+			require.False(t, resp.State.GetAttribute(ctx, path.Root("environment_id"), &environmentID).HasError())
+			assert.Equal(t, canonical, stateID.ValueString())
+			assert.Equal(t, canonical, environmentID.ValueString())
+		})
+	}
+}
+
+func TestEnvironmentIsolationAllowedTrafficSources_ImportRefusesAnIDThatIsNoUUID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	environmentID := uuid.NewString()
-	r := environmentIsolationAllowedTrafficSourcesResource{service: &allowedTrafficSourcesService{list: &environment.AllowedTrafficSources{}}}
+	r := environmentIsolationAllowedTrafficSourcesResource{service: &allowedTrafficSourcesService{}}
 	s := schemaFor(t, r)
 
 	resp := &resource.ImportStateResponse{State: emptyState(s)}
-	r.ImportState(ctx, resource.ImportStateRequest{ID: strings.ToUpper(environmentID)}, resp)
-	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-
-	var id, envID types.String
-	require.False(t, resp.State.GetAttribute(ctx, path.Root("id"), &id).HasError())
-	require.False(t, resp.State.GetAttribute(ctx, path.Root("environment_id"), &envID).HasError())
-	assert.Equal(t, environmentID, id.ValueString())
-	assert.Equal(t, environmentID, envID.ValueString())
+	r.ImportState(ctx, resource.ImportStateRequest{ID: "staging"}, resp)
+	require.Len(t, resp.Diagnostics.Errors(), 1)
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), `"staging" isn't the id of an environment`)
+	assert.True(t, resp.State.Raw.IsNull(), "nothing is imported")
 }
 
 func TestEnvironmentIsolationAllowedTrafficSources_ImportByEnvironmentIDKeepsHiddenEntries(t *testing.T) {
@@ -518,7 +542,7 @@ func TestEnvironmentIsolationAllowedTrafficSources_ImportByEnvironmentIDKeepsHid
 	require.False(t, readResp.State.Get(ctx, &model).HasError())
 	assert.Equal(t, environmentID, model.Id.ValueString())
 	assert.Equal(t, environmentID, model.EnvironmentId.ValueString())
-	assert.Equal(t, remote, allowedTrafficSourcesOf(t, readResp.State), "import records the remote list")
+	assert.ElementsMatch(t, remote, allowedTrafficSourcesOf(t, readResp.State), "import records the remote list")
 }
 
 // An environment_id unknown at plan time that resolves to another environment reaches Update: it

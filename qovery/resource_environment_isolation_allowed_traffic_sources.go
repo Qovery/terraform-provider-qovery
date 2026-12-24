@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -227,9 +228,14 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Delete(ctx context.Co
 
 // ImportState imports the allowed traffic sources of an environment using the environment id.
 func (r environmentIsolationAllowedTrafficSourcesResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// The configuration holds the id in lowercase: one typed otherwise would plan a replacement,
+	// The configuration holds the canonical form: any other spelling would plan a replacement,
 	// whose destroy clears the list.
-	environmentID := strings.ToLower(req.ID)
+	parsed, err := uuid.Parse(req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Error on environment isolation allowed traffic sources import", fmt.Sprintf("%q isn't the id of an environment: %s.", req.ID, err))
+		return
+	}
+	environmentID := parsed.String()
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), environmentID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), environmentID)...)
 }
