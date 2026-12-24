@@ -133,7 +133,6 @@ func (r environmentIsolationAllowedTrafficSourcesResource) ValidateConfig(ctx co
 	}
 }
 
-// Create qovery environment isolation allowed traffic sources resource
 func (r environmentIsolationAllowedTrafficSourcesResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan EnvironmentIsolationAllowedTrafficSources
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -152,7 +151,6 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Create(ctx context.Co
 	r.record(ctx, environmentID, sources, write, err, &resp.State, &resp.Diagnostics, "Error on environment isolation allowed traffic sources create")
 }
 
-// Read qovery environment isolation allowed traffic sources resource
 func (r environmentIsolationAllowedTrafficSourcesResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state EnvironmentIsolationAllowedTrafficSources
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -175,7 +173,6 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Read(ctx context.Cont
 	resp.Diagnostics.Append(resp.State.Set(ctx, convertDomainToEnvironmentIsolationAllowedTrafficSources(environmentID, list))...)
 }
 
-// Update qovery environment isolation allowed traffic sources resource
 func (r environmentIsolationAllowedTrafficSourcesResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state EnvironmentIsolationAllowedTrafficSources
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -205,7 +202,6 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Update(ctx context.Co
 	r.record(ctx, environmentID, sources, write, err, &resp.State, &resp.Diagnostics, "Error on environment isolation allowed traffic sources update")
 }
 
-// Delete qovery environment isolation allowed traffic sources resource
 func (r environmentIsolationAllowedTrafficSourcesResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state EnvironmentIsolationAllowedTrafficSources
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)

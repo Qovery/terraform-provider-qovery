@@ -40,7 +40,6 @@ const (
 	writeUpdate
 )
 
-// Get handles the domain logic to read the allowed traffic sources of the environment.
 func (s environmentAllowedTrafficSourcesService) Get(ctx context.Context, environmentID string) (*environment.AllowedTrafficSources, error) {
 	if err := validateUUIDParam(environmentID, environment.ErrInvalidEnvironmentIDParam); err != nil {
 		return nil, errors.Wrap(err, environment.ErrFailedToGetAllowedTrafficSources.Error())
@@ -53,7 +52,6 @@ func (s environmentAllowedTrafficSourcesService) Get(ctx context.Context, enviro
 	return list, nil
 }
 
-// Create handles the domain logic to write the list of an environment that holds no other list.
 func (s environmentAllowedTrafficSourcesService) Create(ctx context.Context, environmentID string, sources []environment.AllowedTrafficSource) (environment.AllowedTrafficSourcesWrite, error) {
 	if err := validateUUIDParam(environmentID, environment.ErrInvalidEnvironmentIDParam); err != nil {
 		return environment.AllowedTrafficSourcesWrite{}, errors.Wrap(err, environment.ErrFailedToCreateAllowedTrafficSources.Error())
@@ -80,7 +78,6 @@ func (s environmentAllowedTrafficSourcesService) Create(ctx context.Context, env
 	return write, nil
 }
 
-// Set handles the domain logic to replace the allowed traffic sources of the environment.
 func (s environmentAllowedTrafficSourcesService) Set(ctx context.Context, environmentID string, sources []environment.AllowedTrafficSource) (environment.AllowedTrafficSourcesWrite, error) {
 	if err := validateUUIDParam(environmentID, environment.ErrInvalidEnvironmentIDParam); err != nil {
 		return environment.AllowedTrafficSourcesWrite{}, errors.Wrap(err, environment.ErrFailedToSetAllowedTrafficSources.Error())
@@ -93,7 +90,6 @@ func (s environmentAllowedTrafficSourcesService) Set(ctx context.Context, enviro
 	return write, nil
 }
 
-// Clear handles the domain logic to empty the allowed traffic sources of the environment.
 func (s environmentAllowedTrafficSourcesService) Clear(ctx context.Context, environmentID string) (environment.AllowedTrafficSourcesWrite, error) {
 	if err := validateUUIDParam(environmentID, environment.ErrInvalidEnvironmentIDParam); err != nil {
 		return environment.AllowedTrafficSourcesWrite{}, errors.Wrap(err, environment.ErrFailedToClearAllowedTrafficSources.Error())
