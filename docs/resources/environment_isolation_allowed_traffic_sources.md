@@ -1,6 +1,6 @@
 # qovery_environment_isolation_allowed_traffic_sources (Resource)
 
-Manages the environments and projects an isolated environment still accepts new connections from, as one list: declare one per environment, and destroying it clears the whole list. Qovery applies the list at the environment's next deploy or restart, and uses it only while the environment is isolated (see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation)).
+Manages the environments and projects an isolated environment still accepts new connections from, as one list: declare one per environment, and destroying it clears the whole list. Qovery applies the list at the environment's next successful deploy or restart, and uses it only while the environment is isolated (see the [network isolation guide](https://registry.terraform.io/providers/qovery/qovery/latest/docs/guides/network-isolation)).
 
 
 ## Example
