@@ -1,0 +1,1 @@
+terraform import qovery_environment_isolation_allowed_traffic_sources.my_allowed_traffic_sources "<environment_id>"
