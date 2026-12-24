@@ -107,8 +107,8 @@ func TestAcc_EnvironmentIsolationAllowedTrafficSourcesRefusedAtPlan(t *testing.T
 	})
 }
 
-// A3: the environment itself, with its id known only at apply time. Qovery refuses it with
-// SELF_REFERENCE whether adding entries is open or not.
+// A3: the environment itself, with its id known only at apply time. Terraform validates the
+// configuration again once the id is known, so the provider refuses the entry before any request.
 func TestAcc_EnvironmentIsolationAllowedTrafficSourcesSelfReferenceAtApply(t *testing.T) {
 	t.Parallel()
 	testName := "environment-allowed-traffic-sources-self"
@@ -120,7 +120,7 @@ func TestAcc_EnvironmentIsolationAllowedTrafficSourcesSelfReferenceAtApply(t *te
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccAllowedTrafficSourcesConfig(testName, `{ kind = "ENVIRONMENT", id = qovery_environment.test.id }`),
-				ExpectError: regexp.MustCompile(`ENVIRONMENT\s+` + uuidPattern + `:\s+SELF_REFERENCE`),
+				ExpectError: regexp.MustCompile(`Environment\s+` + uuidPattern + `\s+can't\s+be\s+its\s+own\s+allowed\s+traffic\s+source`),
 			},
 		},
 	})

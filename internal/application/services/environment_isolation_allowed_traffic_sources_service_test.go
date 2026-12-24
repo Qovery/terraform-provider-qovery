@@ -29,9 +29,9 @@ const (
 )
 
 // trafficSourcesAPI serves one environment's allowed traffic sources and the environment itself.
-// GET returns the stored list, or readBackStatus and readBackBody once a PUT was received. PUT keeps its body, stores it less the ids in drop when save is
-// true, and answers putStatus (with putBody when it isn't 200); hangUp closes the connection
-// instead of answering.
+// GET returns the stored list, or readBackStatus and readBackBody once a PUT was received. PUT
+// keeps its body, stores it less the ids in drop when save is true, and answers putStatus (with
+// putBody when it isn't 200); hangUp closes the connection instead of answering.
 type trafficSourcesAPI struct {
 	mu sync.Mutex
 

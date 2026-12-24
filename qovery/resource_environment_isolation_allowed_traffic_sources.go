@@ -107,8 +107,8 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Schema(_ context.Cont
 	}
 }
 
-// ValidateConfig refuses the environment as its own source when both ids are known. An id known
-// only at apply time reaches Qovery, which refuses it with SELF_REFERENCE.
+// ValidateConfig refuses the environment as its own source when both ids are known. Terraform
+// validates again at apply, once an id known only then is set, so the entry never reaches Qovery.
 func (r environmentIsolationAllowedTrafficSourcesResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var config EnvironmentIsolationAllowedTrafficSources
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
