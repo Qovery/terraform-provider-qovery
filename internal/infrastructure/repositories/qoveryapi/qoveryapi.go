@@ -74,6 +74,7 @@ type QoveryAPI struct {
 	JobEnvironmentVariable          variable.Repository
 	JobSecret                       secret.Repository
 	Environment                     environment.Repository
+	AllowedTrafficSources           environment.AllowedTrafficSourcesRepository
 	EnvironmentDeployment           deployment.Repository
 	EnvironmentEnvironmentVariable  variable.Repository
 	EnvironmentSecret               secret.Repository
@@ -208,6 +209,11 @@ func New(configs ...Configuration) (*QoveryAPI, error) {
 	}
 
 	environmentAPI, err := newEnvironmentQoveryAPI(apiClient)
+	if err != nil {
+		return nil, err
+	}
+
+	allowedTrafficSourcesAPI, err := newEnvironmentAllowedTrafficSourcesQoveryAPI(apiClient)
 	if err != nil {
 		return nil, err
 	}
@@ -394,6 +400,7 @@ func New(configs ...Configuration) (*QoveryAPI, error) {
 		JobEnvironmentVariable:          jobEnvironmentVariableAPI,
 		JobSecret:                       jobSecretAPI,
 		Environment:                     environmentAPI,
+		AllowedTrafficSources:           allowedTrafficSourcesAPI,
 		EnvironmentDeployment:           environmentDeploymentAPI,
 		EnvironmentEnvironmentVariable:  environmentEnvironmentVariableAPI,
 		EnvironmentSecret:               environmentSecretAPI,

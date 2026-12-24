@@ -14,6 +14,13 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+### Added
+
+- `qovery_environment_isolation_allowed_traffic_sources` lists the environments and projects whose
+  pods may open connections to an environment while it is isolated. It holds the environment's
+  whole list, refuses to create over a different list set outside it (import it instead), and
+  destroying it clears the list. (FAC-1001)
+
 ## [1.18.0] - 2026-12-22
 
 ### Added

@@ -83,6 +83,7 @@ provider "qovery" {}
 | `qovery_project` | Manages projects within an organization |
 | `qovery_environment` | Manages environments within a project |
 | `qovery_environment_isolation_open_ports` | Manages the ports open to callers outside an isolated environment |
+| `qovery_environment_isolation_allowed_traffic_sources` | Manages the environments and projects an isolated environment accepts traffic from |
 
 The `qovery_environment_network_isolation_status` data source reads whether network isolation is applied to an environment.
 

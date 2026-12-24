@@ -98,6 +98,9 @@ type qProvider struct {
 	// environmentNetworkIsolationStatusService is an instance of an environment.NetworkIsolationStatusService that handles the domain logic.
 	environmentNetworkIsolationStatusService environment.NetworkIsolationStatusService
 
+	// environmentAllowedTrafficSourcesService is an instance of an environment.AllowedTrafficSourcesService that handles the domain logic.
+	environmentAllowedTrafficSourcesService environment.AllowedTrafficSourcesService
+
 	// deploymentStageService is an instance of an deploymentstage.Service that handles the domain logic.
 	deploymentStageService deploymentstage.Service
 
@@ -232,6 +235,7 @@ func (p *qProvider) Configure(ctx context.Context, req provider.ConfigureRequest
 	p.environmentService = domainServices.Environment
 	p.environmentIsolationOpenPortsService = domainServices.EnvironmentIsolationOpenPorts
 	p.environmentNetworkIsolationStatusService = domainServices.EnvironmentIsolationStatus
+	p.environmentAllowedTrafficSourcesService = domainServices.AllowedTrafficSources
 	p.deploymentStageService = domainServices.DeploymentStage
 	p.deploymentService = domainServices.Deployment
 	p.gitTokenService = domainServices.GitToken
@@ -260,6 +264,7 @@ func (p *qProvider) Resources(_ context.Context) []func() resource.Resource {
 		newDatabaseResource,
 		newEnvironmentResource,
 		newEnvironmentIsolationOpenPortsResource,
+		newEnvironmentIsolationAllowedTrafficSourcesResource,
 		newOrganizationResource,
 		newProjectResource,
 		newScalewayCredentialsResource,

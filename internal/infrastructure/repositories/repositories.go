@@ -64,6 +64,7 @@ type Repositories struct {
 	JobEnvironmentVariable          variable.Repository
 	JobSecret                       secret.Repository
 	Environment                     environment.Repository
+	AllowedTrafficSources           environment.AllowedTrafficSourcesRepository
 	EnvironmentDeployment           deployment.Repository
 	EnvironmentEnvironmentVariable  variable.Repository
 	EnvironmentSecret               secret.Repository
@@ -149,6 +150,7 @@ func WithQoveryAPI(apiToken string, providerVersion string, host string, httpCli
 		repos.ContainerSecret = qoveryAPI.ContainerSecret
 		repos.ContainerRegistry = qoveryAPI.ContainerRegistry
 		repos.Environment = qoveryAPI.Environment
+		repos.AllowedTrafficSources = qoveryAPI.AllowedTrafficSources
 		repos.EnvironmentDeployment = qoveryAPI.EnvironmentDeployment
 		repos.EnvironmentEnvironmentVariable = qoveryAPI.EnvironmentEnvironmentVariable
 		repos.EnvironmentSecret = qoveryAPI.EnvironmentSecret

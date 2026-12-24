@@ -2,7 +2,7 @@
 page_title: "Network isolation - Qovery Provider"
 subcategory: ""
 description: |-
-  How to isolate an environment from the other environments of its cluster, open chosen ports while it is isolated, check that isolation is applied, and the cluster settings that control isolation.
+  How to isolate an environment from the other environments of its cluster, open chosen ports while it is isolated, allow chosen environments and projects to reach it, check that isolation is applied, and the cluster settings that control isolation.
 ---
 
 # Network isolation
@@ -90,6 +90,55 @@ resource "qovery_deployment" "production" {
 ```
 
 When one apply adds ports, turns isolation on and changes the environment's variables, the redeploy that the variable change starts can run before the ports are written. The environment is then isolated with those ports closed until its next deploy or restart.
+
+## Allowing environments and projects while isolated
+
+`qovery_environment_isolation_allowed_traffic_sources` lists the environments and projects whose pods may open connections to the environment while it is isolated:
+
+```terraform
+resource "qovery_environment_isolation_allowed_traffic_sources" "production" {
+  environment_id = qovery_environment.production.id
+
+  sources = [
+    {
+      kind = "ENVIRONMENT"
+      id   = qovery_environment.backoffice.id
+    },
+    {
+      kind = "PROJECT"
+      id   = qovery_project.data.id
+    },
+  ]
+}
+```
+
+- An `ENVIRONMENT` source is one environment of the same organization and the same cluster. A `PROJECT` source stands for the project's environments on this environment's cluster, preview environments excluded.
+- Two environments can list each other in the same configuration: the lists depend on the environments, never the other way round.
+- The resource holds the environment's whole list, from 0 to 50 entries: declare one per environment, in one Terraform configuration only. `sources = []` keeps the list empty, and destroying the resource clears it.
+- Creating the resource on an environment that already holds entries that differ from the configuration fails, and nothing is written: import the list with `terraform import`, using the environment id, then plan again. This keeps the entries set outside Terraform from being dropped unseen.
+- Qovery checks only the entries an apply adds: each source must exist, be in the organization, be visible to the token, and, for an environment, be on the same cluster. A refused apply saves nothing, and its error names each refused entry by kind and id, with Qovery's code and message.
+- Adding entries opens for every organization at once, with an engine release of Qovery. Until then, an apply that adds an entry fails with `NOT_AVAILABLE_YET` and saves nothing, the removals included. Keeping and removing entries, and `sources = []`, work already.
+- An entry the token can't view is read by its kind and id only, and it stays in the list only while it stays in `sources`: keep it there. Like any entry missing from the configuration, it is removed at the next apply, and a token that can't view that source can't add it back. Replacing the resource (`terraform apply -replace`, or a destroy then an apply) clears it too.
+- When a source is deleted, Qovery removes its entry from every list. A source referenced through its resource, such as `qovery_environment.backoffice.id`, converges once Terraform recreates it. A source written as a fixed id makes every apply fail, naming it as not found, until the configuration drops it.
+- Don't set `create_before_destroy` on the resource: the new list would be written before the old one is cleared, and the destroy would then empty it.
+- Only a 404 counts as an environment already gone. A 403, such as a token that lost access to the environment, or a token used from an IP address outside its allowed ranges, fails the refresh and the destroy and keeps the resource in the state.
+- Pointing the resource at an environment created or replaced in the same apply can fail once with Terraform's "Provider produced inconsistent final plan" error. Nothing is written, and the next `terraform apply` replaces the resource.
+- Qovery uses the list only while the environment is isolated, and the apply warns when it isn't.
+
+A change to the list takes effect at the environment's next successful deploy or restart. Until then, a removed source may still connect, and the apply warns, naming it. List the resource in the `depends_on` of the environment's `qovery_deployment`, so the deploy starts once the list is written. To redeploy on each change of the list, also set the deployment's `version` to a UUID derived from the list with `uuidv5`: every service of the environment then redeploys whenever the list changes.
+
+```terraform
+resource "qovery_deployment" "production" {
+  environment_id = qovery_environment.production.id
+  desired_state  = "RUNNING"
+  version        = uuidv5("oid", jsonencode(qovery_environment_isolation_allowed_traffic_sources.production.sources))
+
+  depends_on = [
+    qovery_container.api,
+    qovery_environment_isolation_allowed_traffic_sources.production,
+  ]
+}
+```
 
 ## Checking that isolation is applied
 

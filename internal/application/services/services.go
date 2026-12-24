@@ -58,6 +58,7 @@ type Services struct {
 	ContainerRegistry               registry.Service
 	Environment                     environment.Service
 	EnvironmentIsolationOpenPorts   environment.IsolationOpenPortsService
+	AllowedTrafficSources           environment.AllowedTrafficSourcesService
 	EnvironmentIsolationStatus      environment.NetworkIsolationStatusService
 	DeploymentStage                 deploymentstage.Service
 	Deployment                      newdeployment.Service
@@ -220,6 +221,11 @@ func New(configs ...Configuration) (*Services, error) {
 		return nil, err
 	}
 
+	allowedTrafficSourcesService, err := NewEnvironmentAllowedTrafficSourcesService(services.repos.AllowedTrafficSources, services.repos.Environment)
+	if err != nil {
+		return nil, err
+	}
+
 	deploymentStageService, err := NewDeploymentStageService(services.repos.DeploymentStage)
 	if err != nil {
 		return nil, err
@@ -317,6 +323,7 @@ func New(configs ...Configuration) (*Services, error) {
 	services.ContainerRegistry = containerRegistryService
 	services.Environment = environmentService
 	services.EnvironmentIsolationOpenPorts = environmentIsolationOpenPortsService
+	services.AllowedTrafficSources = allowedTrafficSourcesService
 	services.EnvironmentIsolationStatus = environmentNetworkIsolationStatusService
 	services.DeploymentStage = deploymentStageService
 	services.Deployment = deploymentService

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestShouldFailWhenCreatingNewIncoherentDeployment(t *testing.T) {
@@ -69,4 +70,26 @@ func TestShouldCreateNewEnvironmentDeployment(t *testing.T) {
 		assert.Equal(t, &expectedEnvironmentID, deployment.EnvironmentID)
 		assert.Equal(t, RUNNING, deployment.DesiredState)
 	})
+}
+
+// The network isolation guide derives `version` from a list with Terraform's
+// uuidv5("oid", jsonencode(...)). terraformUUIDv5 is what Terraform 1.14 returns for listJSON.
+func TestNewDeploymentAcceptsAVersionDerivedWithUUIDv5(t *testing.T) {
+	t.Parallel()
+	const (
+		listJSON          = `[{"id":"0d8e6c4a-2b1f-4e3d-9c7a-5b8f1e2d3c4a","kind":"PROJECT"},{"id":"5f0c3a9e-b4d2-4c1e-a8f7-3e6b9d0c2a1f","kind":"ENVIRONMENT"}]`
+		terraformUUIDv5   = "0d2d37fc-dbc8-5a10-82bb-f55104c095bc"
+		terraformSHA1Hash = "764eff9b5b785c03345f913a57c23393e4bc06d5"
+	)
+	assert.Equal(t, terraformUUIDv5, uuid.NewSHA1(uuid.NameSpaceOID, []byte(listJSON)).String())
+
+	version := terraformUUIDv5
+	deployment, err := NewDeployment(NewDeploymentParams{EnvironmentID: uuid.NewString(), Version: &version, DesiredState: "RUNNING"})
+	require.NoError(t, err)
+	require.NotNil(t, deployment.Version)
+	assert.Equal(t, terraformUUIDv5, deployment.Version.String())
+
+	hash := terraformSHA1Hash
+	_, err = NewDeployment(NewDeploymentParams{EnvironmentID: uuid.NewString(), Version: &hash, DesiredState: "RUNNING"})
+	assert.ErrorContains(t, err, ErrInvalidVersionParam.Error(), "a sha1 digest is no UUID")
 }
