@@ -647,6 +647,10 @@ func TestAllowedTrafficSourcesService_Warnings(t *testing.T) {
 		write, err = svc.Clear(context.Background(), api.id)
 		require.NoError(t, err)
 		assert.Empty(t, write.Warnings, "an emptied list on an environment that isn't isolated changes nothing")
+
+		write, err = svc.Set(context.Background(), api.id, []environment.AllowedTrafficSource{})
+		require.NoError(t, err)
+		assert.Empty(t, write.Warnings, "an empty list has no effect whether the environment is isolated or not")
 	})
 }
 
