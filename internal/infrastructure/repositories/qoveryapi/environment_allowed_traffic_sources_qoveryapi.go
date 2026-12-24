@@ -83,7 +83,7 @@ func newDomainAllowedTrafficSourcesResult(action apierrors.APIAction, environmen
 	case resp.StatusCode == http.StatusBadRequest:
 		return nil, decodeAllowedTrafficSourcesRefusal(body, resp.Status)
 	case resp.StatusCode == http.StatusForbidden:
-		return nil, decodeAllowedTrafficSourcesForbidden(environmentID, body)
+		return nil, decodeAllowedTrafficSourcesForbidden(environmentID, body, action == apierrors.APIActionUpdate)
 	case resp.StatusCode >= 500:
 		return nil, environment.AllowedTrafficSourcesUnknownOutcomeError{
 			Err: apierrors.NewAPIError(action, apierrors.APIResourceEnvironmentAllowedTrafficSources, environmentID, resp, err),
@@ -202,7 +202,7 @@ type forbiddenBody struct {
 	RequestID string `json:"request_id"`
 }
 
-func decodeAllowedTrafficSourcesForbidden(environmentID string, body []byte) environment.AllowedTrafficSourcesForbiddenError {
+func decodeAllowedTrafficSourcesForbidden(environmentID string, body []byte, write bool) environment.AllowedTrafficSourcesForbiddenError {
 	var decoded forbiddenBody
 	_ = json.Unmarshal(body, &decoded)
 	return environment.AllowedTrafficSourcesForbiddenError{
@@ -210,5 +210,6 @@ func decodeAllowedTrafficSourcesForbidden(environmentID string, body []byte) env
 		Reason:        decoded.Error,
 		Message:       decoded.Message,
 		RequestID:     decoded.RequestID,
+		Write:         write,
 	}
 }

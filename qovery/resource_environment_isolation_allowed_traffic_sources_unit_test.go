@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -459,6 +460,42 @@ func TestEnvironmentIsolationAllowedTrafficSources_DeleteClearsAndRemoves(t *tes
 	assert.Equal(t, []string{environmentID}, service.cleared)
 	assert.Empty(t, service.set)
 	assert.True(t, resp.State.Raw.IsNull())
+}
+
+// A clear whose outcome stays unknown, with entries left in Qovery: the resource stays, holding
+// what Qovery answered, as the error says.
+func TestEnvironmentIsolationAllowedTrafficSources_FailedDeleteRecordsQoverysList(t *testing.T) {
+	t.Parallel()
+	left := trafficSource("ENVIRONMENT")
+	prior := []environment.AllowedTrafficSource{left, trafficSource("PROJECT")}
+	mismatch := pkgerrors.Wrap(environment.AllowedTrafficSourcesMismatchError{Extra: []environment.AllowedTrafficSource{left}}, environment.ErrFailedToClearAllowedTrafficSources.Error())
+	service := &allowedTrafficSourcesService{write: written(left), writeErr: mismatch}
+
+	resp, _ := runAllowedTrafficSourcesDelete(t, environmentIsolationAllowedTrafficSourcesResource{service: service}, uuid.NewString(), prior)
+	require.Len(t, resp.Diagnostics.Errors(), 1)
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "The state records Qovery's list")
+	require.False(t, resp.State.Raw.IsNull(), "the resource stays")
+	assert.Equal(t, []environment.AllowedTrafficSource{left}, allowedTrafficSourcesOf(t, resp.State))
+}
+
+// The configuration holds the id in lowercase: an id imported as typed in uppercase would plan a
+// replacement, whose destroy clears the list.
+func TestEnvironmentIsolationAllowedTrafficSources_ImportLowercasesTheEnvironmentID(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	environmentID := uuid.NewString()
+	r := environmentIsolationAllowedTrafficSourcesResource{service: &allowedTrafficSourcesService{list: &environment.AllowedTrafficSources{}}}
+	s := schemaFor(t, r)
+
+	resp := &resource.ImportStateResponse{State: emptyState(s)}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: strings.ToUpper(environmentID)}, resp)
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+	var id, envID types.String
+	require.False(t, resp.State.GetAttribute(ctx, path.Root("id"), &id).HasError())
+	require.False(t, resp.State.GetAttribute(ctx, path.Root("environment_id"), &envID).HasError())
+	assert.Equal(t, environmentID, id.ValueString())
+	assert.Equal(t, environmentID, envID.ValueString())
 }
 
 func TestEnvironmentIsolationAllowedTrafficSources_ImportByEnvironmentIDKeepsHiddenEntries(t *testing.T) {

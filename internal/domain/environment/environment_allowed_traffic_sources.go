@@ -37,8 +37,8 @@ func (s AllowedTrafficSource) String() string {
 type AllowedTrafficSources struct {
 	// Sources holds every entry, those the caller can't view included.
 	Sources []AllowedTrafficSource
-	// RemovedSinceLastDeploy holds the entries removed from the list that keep access until the
-	// environment's next deploy or restart.
+	// RemovedSinceLastDeploy holds the entries removed from the list that may still connect until
+	// the environment's next successful deploy or restart.
 	RemovedSinceLastDeploy []AllowedTrafficSource
 	// Isolated tells whether the environment asks for network isolation.
 	Isolated bool
@@ -113,12 +113,14 @@ func (e AllowedTrafficSourcesRefusedError) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// AllowedTrafficSourcesForbiddenError is a 403. Reason is the body's `error`, empty for a role refusal.
+// AllowedTrafficSourcesForbiddenError is a 403. Reason is the body's `error`, empty for a role
+// refusal. Write tells that the 403 answered a write, which then changed nothing.
 type AllowedTrafficSourcesForbiddenError struct {
 	EnvironmentID string
 	Reason        string
 	Message       string
 	RequestID     string
+	Write         bool
 }
 
 func (e AllowedTrafficSourcesForbiddenError) Error() string {
@@ -126,7 +128,7 @@ func (e AllowedTrafficSourcesForbiddenError) Error() string {
 	if e.Reason == ForbiddenReasonIPNotAllowed {
 		b.WriteString("This API token can't be used from the caller's IP address: Qovery refused the request (403 IP_NOT_ALLOWED).")
 	} else {
-		fmt.Fprintf(&b, "Qovery refused this token access to the allowed traffic sources of environment %s (403): its role doesn't allow it, or it lost access to the environment. Changing the list takes the Manager permission on the environment.", e.EnvironmentID)
+		fmt.Fprintf(&b, "Qovery refused this token access to the allowed traffic sources of environment %s (403): its role doesn't allow it, or it lost access to the environment. Reading the list takes the Viewer permission on the environment and on its cluster, and changing it also takes the Manager permission on the environment.", e.EnvironmentID)
 	}
 	if e.Message != "" {
 		fmt.Fprintf(&b, " Qovery's message: %s", e.Message)
@@ -134,7 +136,9 @@ func (e AllowedTrafficSourcesForbiddenError) Error() string {
 	if e.RequestID != "" {
 		fmt.Fprintf(&b, " (request id %s)", e.RequestID)
 	}
-	b.WriteString(" Nothing was changed.")
+	if e.Write {
+		b.WriteString(" Nothing was changed.")
+	}
 	return b.String()
 }
 
@@ -226,7 +230,7 @@ func AllowedTrafficSourcesWarnings(environmentID string, list *AllowedTrafficSou
 	var warnings []string
 	if len(list.RemovedSinceLastDeploy) > 0 {
 		warnings = append(warnings, fmt.Sprintf(
-			"These sources were removed from the list of environment %s and keep access until its next deploy or restart: [%s].",
+			"These sources were removed from the list of environment %s and may still connect until its next successful deploy or restart: [%s].",
 			environmentID, joinAllowedTrafficSources(list.RemovedSinceLastDeploy),
 		))
 	}

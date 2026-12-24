@@ -29,7 +29,7 @@ const (
 )
 
 // trafficSourcesAPI serves one environment's allowed traffic sources and the environment itself.
-// GET returns the stored list. PUT keeps its body, stores it less the ids in drop when save is
+// GET returns the stored list, or readBackStatus and readBackBody once a PUT was received. PUT keeps its body, stores it less the ids in drop when save is
 // true, and answers putStatus (with putBody when it isn't 200); hangUp closes the connection
 // instead of answering.
 type trafficSourcesAPI struct {
@@ -44,6 +44,8 @@ type trafficSourcesAPI struct {
 	getStatus         int
 	getBody           string
 	failGetsAfterPut  bool
+	readBackStatus    int
+	readBackBody      string
 	putStatus         int
 	putBody           string
 	save              bool
@@ -83,6 +85,9 @@ func newTrafficSourcesAPI(t *testing.T) (*trafficSourcesAPI, environment.Allowed
 			status, body := api.getStatus, api.getBody
 			if api.failGetsAfterPut && len(api.puts) > 0 {
 				status, body = http.StatusInternalServerError, `{"status":500,"detail":"boom"}`
+			}
+			if api.readBackStatus != 0 && len(api.puts) > 0 {
+				status, body = api.readBackStatus, api.readBackBody
 			}
 			w.WriteHeader(status)
 			if status == http.StatusOK {
@@ -281,7 +286,7 @@ func TestAllowedTrafficSourcesService_GetGoneOnlyOnAConfirmed404(t *testing.T) {
 
 // assertForbidden checks the text of a 403: IP_NOT_ALLOWED names the caller's address, never a
 // role, and leaves out client_ip; any other 403 is a role refusal.
-func assertForbidden(t *testing.T, err error, ipNotAllowed bool) {
+func assertForbidden(t *testing.T, err error, ipNotAllowed, write bool) {
 	t.Helper()
 	require.Error(t, err)
 	assert.False(t, apierrors.IsErrHTTPNotFound(err), "a 403 is never gone")
@@ -297,8 +302,15 @@ func assertForbidden(t *testing.T, err error, ipNotAllowed bool) {
 		assert.NotContains(t, strings.ToLower(text), "role")
 	} else {
 		assert.Contains(t, text, "its role doesn't allow it")
+		assert.Contains(t, text, "Reading the list takes the Viewer permission on the environment and on its cluster")
+		assert.Contains(t, text, "changing it also takes the Manager permission on the environment")
 		assert.Contains(t, text, "Access denied")
 		assert.NotContains(t, text, "IP address")
+	}
+	if write {
+		assert.Contains(t, text, "Nothing was changed.")
+	} else {
+		assert.NotContains(t, text, "Nothing was changed", "only a refused write says so")
 	}
 }
 
@@ -317,7 +329,7 @@ func TestAllowedTrafficSourcesService_Forbidden(t *testing.T) {
 			api.getStatus, api.getBody = http.StatusForbidden, body
 
 			_, err := svc.Get(context.Background(), api.id)
-			assertForbidden(t, err, ipNotAllowed)
+			assertForbidden(t, err, ipNotAllowed, false)
 		})
 
 		t.Run(name+"_create_read", func(t *testing.T) {
@@ -326,7 +338,7 @@ func TestAllowedTrafficSourcesService_Forbidden(t *testing.T) {
 			api.getStatus, api.getBody = http.StatusForbidden, body
 
 			write, err := svc.Create(context.Background(), api.id, []environment.AllowedTrafficSource{entry("PROJECT", uuid.NewString())})
-			assertForbidden(t, err, ipNotAllowed)
+			assertForbidden(t, err, ipNotAllowed, false)
 			assert.Nil(t, write.Recorded)
 			assert.Empty(t, api.putBodies())
 		})
@@ -337,7 +349,7 @@ func TestAllowedTrafficSourcesService_Forbidden(t *testing.T) {
 			api.putStatus, api.putBody, api.save = http.StatusForbidden, body, false
 
 			write, err := svc.Create(context.Background(), api.id, []environment.AllowedTrafficSource{entry("PROJECT", uuid.NewString())})
-			assertForbidden(t, err, ipNotAllowed)
+			assertForbidden(t, err, ipNotAllowed, true)
 			assert.Nil(t, write.Recorded, "Create records nothing")
 		})
 
@@ -347,7 +359,7 @@ func TestAllowedTrafficSourcesService_Forbidden(t *testing.T) {
 			api.putStatus, api.putBody, api.save = http.StatusForbidden, body, false
 
 			write, err := svc.Set(context.Background(), api.id, []environment.AllowedTrafficSource{entry("PROJECT", uuid.NewString())})
-			assertForbidden(t, err, ipNotAllowed)
+			assertForbidden(t, err, ipNotAllowed, true)
 			assert.Nil(t, write.Recorded, "Update keeps the prior state")
 		})
 
@@ -357,7 +369,7 @@ func TestAllowedTrafficSourcesService_Forbidden(t *testing.T) {
 			api.putStatus, api.putBody, api.save = http.StatusForbidden, body, false
 
 			_, err := svc.Clear(context.Background(), api.id)
-			assertForbidden(t, err, ipNotAllowed)
+			assertForbidden(t, err, ipNotAllowed, true)
 		})
 	}
 }
@@ -377,7 +389,7 @@ func TestAllowedTrafficSourcesService_CreateWritesExactlyThePlan(t *testing.T) {
 	assert.Empty(t, write.Warnings)
 }
 
-func TestAllowedTrafficSourcesService_CreateOfAnEmptyListSendsAnEmptyList(t *testing.T) {
+func TestAllowedTrafficSourcesService_CreateOfAnEmptyListOverAnEmptyListSendsNothing(t *testing.T) {
 	t.Parallel()
 
 	for name, sources := range map[string][]environment.AllowedTrafficSource{"nil": nil, "empty": {}} {
@@ -385,7 +397,25 @@ func TestAllowedTrafficSourcesService_CreateOfAnEmptyListSendsAnEmptyList(t *tes
 			t.Parallel()
 			api, svc := newTrafficSourcesAPI(t)
 
-			_, err := svc.Create(context.Background(), api.id, sources)
+			write, err := svc.Create(context.Background(), api.id, sources)
+			require.NoError(t, err)
+			assert.Empty(t, api.putBodies())
+			require.NotNil(t, write.Recorded)
+			assert.Empty(t, write.Recorded.Sources)
+		})
+	}
+}
+
+func TestAllowedTrafficSourcesService_SetOfAnEmptyListSendsAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	for name, sources := range map[string][]environment.AllowedTrafficSource{"nil": nil, "empty": {}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api, svc := newTrafficSourcesAPI(t)
+			api.store(sourceResponse("PROJECT", uuid.NewString(), true))
+
+			_, err := svc.Set(context.Background(), api.id, sources)
 			require.NoError(t, err)
 			assert.Equal(t, []any{}, api.putBodies()[0]["sources"], "a null list would not clear")
 		})
@@ -410,14 +440,22 @@ func TestAllowedTrafficSourcesService_CreateOverAnExistingList(t *testing.T) {
 		assert.Empty(t, api.putBodies(), "nothing is written")
 	})
 
-	t.Run("same_list_is_written", func(t *testing.T) {
+	// A failed write over an equal list would taint the resource, and its replacement would drop
+	// the entry the token can't view.
+	t.Run("same_list_is_recorded_without_a_write", func(t *testing.T) {
 		t.Parallel()
 		api, svc := newTrafficSourcesAPI(t)
 		api.store(sourceResponse("ENVIRONMENT", existing, false))
+		removed := uuid.NewString()
+		api.removed = []map[string]any{{"kind": "PROJECT", "id": removed, "name": nil, "visible": true}}
 
-		_, err := svc.Create(context.Background(), api.id, []environment.AllowedTrafficSource{entry("ENVIRONMENT", existing)})
+		write, err := svc.Create(context.Background(), api.id, []environment.AllowedTrafficSource{entry("ENVIRONMENT", existing)})
 		require.NoError(t, err)
-		assert.Len(t, api.putBodies(), 1)
+		assert.Empty(t, api.putBodies(), "nothing is written")
+		require.NotNil(t, write.Recorded)
+		assert.Equal(t, []environment.AllowedTrafficSource{entry("ENVIRONMENT", existing)}, write.Recorded.Sources)
+		require.Len(t, write.Warnings, 1, "the warnings of the list Qovery holds")
+		assert.Contains(t, write.Warnings[0], "PROJECT "+removed)
 	})
 }
 
@@ -527,6 +565,8 @@ func TestAllowedTrafficSourcesService_UnknownOutcomeOfACreate(t *testing.T) {
 			assert.Equal(t, planned, write.Recorded.Sources)
 			require.NotEmpty(t, write.Warnings)
 			assert.Contains(t, write.Warnings[0], "was lost")
+			assert.Contains(t, write.Warnings[0], "Qovery holds the list in the configuration")
+			assert.NotContains(t, write.Warnings[0], "went through", "a list that already matched proves no write")
 			assert.Len(t, api.putBodies(), 1, "a PUT is never sent twice")
 		})
 
@@ -622,7 +662,7 @@ func TestAllowedTrafficSourcesService_Warnings(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, write.Warnings, 1)
 		assert.Contains(t, write.Warnings[0], "ENVIRONMENT "+removed)
-		assert.Contains(t, write.Warnings[0], "keep access until its next deploy or restart")
+		assert.Contains(t, write.Warnings[0], "may still connect until its next successful deploy or restart")
 
 		write, err = svc.Clear(context.Background(), api.id)
 		require.NoError(t, err)
@@ -693,8 +733,10 @@ func TestAllowedTrafficSourcesService_Clear(t *testing.T) {
 		api.store(sourceResponse("ENVIRONMENT", uuid.NewString(), false))
 		api.putStatus, api.putBody = http.StatusInternalServerError, `{"status":500}`
 
-		_, err := svc.Clear(context.Background(), api.id)
+		write, err := svc.Clear(context.Background(), api.id)
 		require.NoError(t, err)
+		require.NotEmpty(t, write.Warnings)
+		assert.Contains(t, write.Warnings[0], "Qovery holds an empty list")
 	})
 
 	t.Run("unknown_outcome_with_entries_left", func(t *testing.T) {
@@ -731,4 +773,39 @@ func TestAllowedTrafficSourcesService_RefusesAnInvalidEnvironmentID(t *testing.T
 	require.Error(t, err)
 	_, err = svc.Clear(context.Background(), "not-a-uuid")
 	require.Error(t, err)
+}
+
+// A read-back refused with a 403 follows a write whose outcome is unknown: the message never says
+// that nothing was changed.
+func TestAllowedTrafficSourcesService_ForbiddenReadBackAfterAnUnknownOutcome(t *testing.T) {
+	t.Parallel()
+	planned := []environment.AllowedTrafficSource{entry("PROJECT", uuid.NewString())}
+
+	for name, write := range map[string]func(environment.AllowedTrafficSourcesService, string) error{
+		"create": func(s environment.AllowedTrafficSourcesService, id string) error {
+			_, err := s.Create(context.Background(), id, planned)
+			return err
+		},
+		"update": func(s environment.AllowedTrafficSourcesService, id string) error {
+			_, err := s.Set(context.Background(), id, planned)
+			return err
+		},
+		"delete": func(s environment.AllowedTrafficSourcesService, id string) error {
+			_, err := s.Clear(context.Background(), id)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			api, svc := newTrafficSourcesAPI(t)
+			api.putStatus, api.putBody = http.StatusInternalServerError, `{"status":500}`
+			api.readBackStatus, api.readBackBody = http.StatusForbidden, ipNotAllowedBody
+
+			err := write(svc, api.id)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "the outcome of the write is unknown")
+			assert.Contains(t, err.Error(), "can't be used from the caller's IP address")
+			assert.NotContains(t, err.Error(), "Nothing was changed")
+		})
+	}
 }

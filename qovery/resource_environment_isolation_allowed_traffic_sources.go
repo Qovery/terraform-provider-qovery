@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -213,6 +214,9 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Delete(ctx context.Co
 	write, err := r.service.Clear(ctx, environmentID)
 	addAllowedTrafficSourcesWarnings(write, &resp.Diagnostics)
 	if err != nil {
+		if write.Recorded != nil {
+			resp.Diagnostics.Append(resp.State.Set(ctx, convertDomainToEnvironmentIsolationAllowedTrafficSources(environmentID, write.Recorded))...)
+		}
 		resp.Diagnostics.AddError("Error on environment isolation allowed traffic sources delete", err.Error())
 		return
 	}
@@ -223,8 +227,11 @@ func (r environmentIsolationAllowedTrafficSourcesResource) Delete(ctx context.Co
 
 // ImportState imports the allowed traffic sources of an environment using the environment id.
 func (r environmentIsolationAllowedTrafficSourcesResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), req.ID)...)
+	// The configuration holds the id in lowercase: one typed otherwise would plan a replacement,
+	// whose destroy clears the list.
+	environmentID := strings.ToLower(req.ID)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), environmentID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_id"), environmentID)...)
 }
 
 // record sets the state to the list the write left, and adds its warnings and its error. A nil

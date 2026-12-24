@@ -63,7 +63,15 @@ func (s environmentAllowedTrafficSourcesService) Create(ctx context.Context, env
 	if err != nil {
 		return environment.AllowedTrafficSourcesWrite{}, errors.Wrap(err, environment.ErrFailedToCreateAllowedTrafficSources.Error())
 	}
-	if len(current.Sources) > 0 && !environment.SameAllowedTrafficSources(current.Sources, sources) {
+	if environment.SameAllowedTrafficSources(current.Sources, sources) {
+		// A write would only add a way to fail: a failed one taints the resource, and replacing it
+		// drops the entries the token can't view.
+		return environment.AllowedTrafficSourcesWrite{
+			Recorded: current,
+			Warnings: environment.AllowedTrafficSourcesWarnings(environmentID, current, true),
+		}, nil
+	}
+	if len(current.Sources) > 0 {
 		return environment.AllowedTrafficSourcesWrite{}, environment.AllowedTrafficSourcesExistError{
 			EnvironmentID: environmentID,
 			Existing:      len(current.Sources),
@@ -161,7 +169,7 @@ func (s environmentAllowedTrafficSourcesService) write(ctx context.Context, envi
 	if mismatchErr := mismatch(sources, held); mismatchErr != nil {
 		return write, fmt.Errorf("the outcome of the write is unknown (%s): %w", err.Error(), mismatchErr)
 	}
-	write.Warnings = append([]string{lostAnswerWarning(environmentID, err)}, write.Warnings...)
+	write.Warnings = append([]string{lostAnswerWarning(environmentID, err, "the list in the configuration")}, write.Warnings...)
 	return write, nil
 }
 
@@ -200,7 +208,7 @@ func (s environmentAllowedTrafficSourcesService) clear(ctx context.Context, envi
 	}
 	return environment.AllowedTrafficSourcesWrite{
 		Recorded: held,
-		Warnings: append([]string{lostAnswerWarning(environmentID, err)}, environment.AllowedTrafficSourcesWarnings(environmentID, held, false)...),
+		Warnings: append([]string{lostAnswerWarning(environmentID, err, "an empty list")}, environment.AllowedTrafficSourcesWarnings(environmentID, held, false)...),
 	}, nil
 }
 
@@ -213,6 +221,6 @@ func mismatch(written []environment.AllowedTrafficSource, held *environment.Allo
 	return environment.AllowedTrafficSourcesMismatchError{Missing: missing, Extra: extra}
 }
 
-func lostAnswerWarning(environmentID string, err error) string {
-	return fmt.Sprintf("Qovery's answer to the write of environment %s's allowed traffic sources was lost (%s). Reading the list back shows the one in the configuration, so the write went through.", environmentID, err.Error())
+func lostAnswerWarning(environmentID string, err error, held string) string {
+	return fmt.Sprintf("Qovery's answer to the write of environment %s's allowed traffic sources was lost (%s). Reading the list back shows that Qovery holds %s.", environmentID, err.Error(), held)
 }
