@@ -30,6 +30,7 @@ type ClientEnum interface {
 	environment.Mode |
 		organization.Plan |
 		port.Protocol |
+		qovery.AllowedTrafficSourceKind |
 		qovery.CloudProviderEnum |
 		qovery.CloudVendorEnum |
 		qovery.CustomDomainStatusEnum |

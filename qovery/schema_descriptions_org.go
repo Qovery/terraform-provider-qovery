@@ -54,6 +54,12 @@ const (
 	environmentIsolationOpenPortsResourceDescription = "Manages the open ports of an environment as one list: declare one per environment, and destroying it clears the whole list. Qovery uses them only while the environment is isolated, and a service's public TCP and UDP ports are already open; for an agent on the cluster, add its namespace to the cluster's `network.isolation.allowed_namespaces` instead (see the [network isolation guide](" + networkIsolationGuideURL + "))."
 	environmentIsolationOpenPortsIDDescription       = "ID of the environment, the same as `environment_id`."
 
+	environmentIsolationAllowedTrafficSourcesResourceDescription = "Manages the environments and projects an isolated environment still accepts new connections from, as one list: declare one per environment, and destroying it clears the whole list. Qovery applies the list at the environment's next deploy or restart, and uses it only while the environment is isolated (see the [network isolation guide](" + networkIsolationGuideURL + "))."
+	environmentIsolationAllowedTrafficSourcesIDDescription       = "ID of the environment, the same as `environment_id`."
+	environmentIsolationAllowedTrafficSourcesDescription         = "Sources whose pods may open connections to the environment while it is isolated, 0 to 50 entries: `[]` keeps the list empty. An environment source must be on the same cluster; a project source stands for the project's environments on this cluster, preview environments excluded."
+	environmentIsolationAllowedTrafficSourceKind                 = "What the source names: one environment, or a project."
+	environmentIsolationAllowedTrafficSourceID                   = "ID of the environment or the project, in the same organization."
+
 	environmentNetworkIsolationStatusDescription         = "Reads whether Qovery applies an environment's network isolation now, and the reason for that state. Read it in a `check` block, so a state other than `APPLIED` warns instead of failing the plan: see the [network isolation guide](" + networkIsolationGuideURL + ")."
 	environmentNetworkIsolationStatusIsolatedDescription = "Whether the environment asks for network isolation, as its `isolated` setting says. It is not what Qovery applies: `state` tells that."
 	environmentNetworkIsolationStatusStateDescription    = "Whether the environment's network isolation is applied: `APPLIED` only when the last successful deploy or restart applied the current rules."
