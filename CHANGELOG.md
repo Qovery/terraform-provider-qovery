@@ -14,6 +14,8 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-30
+
 ### Added
 
 - `qovery_environment_isolation_allowed_traffic_sources` lists the environments and projects whose
@@ -835,7 +837,8 @@ explained in the matching upgrade guide.
 - Go toolchain upgraded to 1.26.6 (QOV-2149, #615) and `google.golang.org/grpc` to 1.82.1
   (#614).
 
-[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/qovery/terraform-provider-qovery/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/qovery/terraform-provider-qovery/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/qovery/terraform-provider-qovery/compare/v1.16.0...v1.17.0
