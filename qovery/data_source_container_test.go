@@ -12,20 +12,25 @@ import (
 
 func TestAcc_ContainerDataSource(t *testing.T) {
 	t.Parallel()
+	testName := "container-data-source"
+
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccQoveryProjectDestroy("qovery_project.test"),
+			testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+			testAccQoveryContainerDestroy("qovery_container.test"),
+		),
 		Steps: []resource.TestStep{
-			// Read testing
 			{
-				Config: testAccContainerDataSourceConfig(
-					getTestContainerID(),
-				),
+				Config:           testAccContainerDataSourceConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("data.qovery_container.test", "id", getTestContainerID()),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "environment_id", getTestEnvironmentID()),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "id", "qovery_container.test", "id"),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "environment_id", "qovery_environment.test", "id"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "registry_id", getTestContainerRegistryID()),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "name", "test-container"),
+					resource.TestCheckResourceAttr("data.qovery_container.test", "name", generateTestName(testName)),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "icon_uri", "app://qovery-console/container"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "image_name", containerImageName),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "tag", containerTag),
@@ -34,12 +39,15 @@ func TestAcc_ContainerDataSource(t *testing.T) {
 					resource.TestCheckResourceAttr("data.qovery_container.test", "min_running_instances", "1"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "max_running_instances", "1"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "auto_preview", "false"),
+					resource.TestCheckResourceAttr("data.qovery_container.test", "auto_deploy", "false"),
 					resource.TestCheckNoResourceAttr("data.qovery_container.test", "arguments.0"),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "storage.0.id", "c176ee2a-de9a-418c-9856-39071772fcba"),
+					resource.TestCheckResourceAttrSet("qovery_container.test", "storage.0.id"),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "storage.0.id", "qovery_container.test", "storage.0.id"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "storage.0.type", "FAST_SSD"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "storage.0.size", "1"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "storage.0.mount_point", "/mnt/images"),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "ports.0.id", "5cedc809-8598-45c4-adeb-179403c01f80"),
+					resource.TestCheckResourceAttrSet("qovery_container.test", "ports.0.id"),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "ports.0.id", "qovery_container.test", "ports.0.id"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "ports.0.name", "default-port"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "ports.0.internal_port", "80"),
 					resource.TestCheckResourceAttr("data.qovery_container.test", "ports.0.external_port", "443"),
@@ -55,21 +63,61 @@ func TestAcc_ContainerDataSource(t *testing.T) {
 					resource.TestCheckTypeSetElemNestedAttrs("data.qovery_container.test", "secrets.*", map[string]string{
 						"key": "MY_TERRAFORM_CONTAINER_SECRET",
 					}),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "external_host", "zc4425337-z92544d94-gtw.zc531a994.rustrocks.cloud"),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "internal_host", "container-za7d391bf"),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "advanced_settings_json", "{\"deployment.lifecycle.pre_stop_exec_command\":[],\"network.ingress.proxy_body_size_mb\":101}"),
-					resource.TestCheckResourceAttr("data.qovery_container.test", "auto_deploy", "true"),
+					resource.TestCheckResourceAttrSet("qovery_container.test", "external_host"),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "external_host", "qovery_container.test", "external_host"),
+					resource.TestMatchResourceAttr("data.qovery_container.test", "internal_host", regexp.MustCompile(`^app-z`)),
+					resource.TestCheckResourceAttrPair("data.qovery_container.test", "internal_host", "qovery_container.test", "internal_host"),
+					testAccCheckAdvancedSettingsJSON("data.qovery_container.test", "network.ingress.proxy_body_size_mb", 101),
 				),
 			},
 		},
 	})
 }
 
-func testAccContainerDataSourceConfig(containerID string) string {
+func testAccContainerDataSourceConfig(testName string) string {
 	return fmt.Sprintf(`
-data "qovery_container" "test" {
-  id = "%s"
+%s
+
+resource "qovery_container" "test" {
+  environment_id        = qovery_environment.test.id
+  registry_id           = "%s"
+  name                  = "%s"
+  image_name            = "%s"
+  tag                   = "%s"
+  cpu                   = 500
+  memory                = 512
+  min_running_instances = 1
+  max_running_instances = 1
+  auto_deploy           = false
+  auto_preview          = false
+  storage = [{
+    type        = "FAST_SSD"
+    size        = 1
+    mount_point = "/mnt/images"
+  }]
+  ports = [{
+    name                = "default-port"
+    internal_port       = 80
+    external_port       = 443
+    protocol            = "HTTP"
+    publicly_accessible = true
+    is_default          = true
+  }]
+  environment_variables = [{
+    key   = "MY_TERRAFORM_CONTAINER_VARIABLE"
+    value = "MY_TERRAFORM_CONTAINER_VARIABLE_VALUE"
+  }]
+  secrets = [{
+    key   = "MY_TERRAFORM_CONTAINER_SECRET"
+    value = "MY_TERRAFORM_CONTAINER_SECRET_VALUE"
+  }]
+  healthchecks           = {}
+  advanced_settings_json = jsonencode({ "network.ingress.proxy_body_size_mb" : 101 })
 }
-`, containerID,
+
+data "qovery_container" "test" {
+  id = qovery_container.test.id
+}
+`, testAccEnvironmentDefaultConfig(testName), getTestContainerRegistryID(), generateTestName(testName), containerImageName, containerTag,
 	)
 }

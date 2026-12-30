@@ -12,21 +12,27 @@ import (
 
 func TestAcc_JobDataSource(t *testing.T) {
 	t.Parallel()
+	testName := "job-data-source"
+
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccQoveryProjectDestroy("qovery_project.test"),
+			testAccQoveryEnvironmentDestroy("qovery_environment.test"),
+			testAccQoveryJobDestroy("qovery_job.test"),
+		),
 		Steps: []resource.TestStep{
-			// Read testing
 			{
-				Config: testAccJobDataSourceConfig(
-					getTestJobID(),
-				),
+				Config:           testAccJobDataSourceConfig(testName),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("data.qovery_job.test", "id", getTestJobID()),
-					resource.TestCheckResourceAttr("data.qovery_job.test", "environment_id", getTestEnvironmentID()),
-					resource.TestCheckResourceAttr("data.qovery_job.test", "name", "cron-job"),
+					resource.TestCheckResourceAttrPair("data.qovery_job.test", "id", "qovery_job.test", "id"),
+					resource.TestCheckResourceAttrPair("data.qovery_job.test", "environment_id", "qovery_environment.test", "id"),
+					resource.TestCheckResourceAttr("data.qovery_job.test", "name", generateTestName(testName)),
 					resource.TestCheckResourceAttr("data.qovery_job.test", "icon_uri", "app://qovery-console/cron-job"),
-					resource.TestCheckResourceAttr("data.qovery_job.test", "auto_preview", "true"),
+					resource.TestCheckResourceAttr("data.qovery_job.test", "auto_preview", "false"),
+					resource.TestCheckResourceAttr("data.qovery_job.test", "auto_deploy", "false"),
 					resource.TestCheckResourceAttr("data.qovery_job.test", "cpu", "100"),
 					resource.TestCheckResourceAttr("data.qovery_job.test", "memory", "256"),
 					resource.TestCheckResourceAttr("data.qovery_job.test", "max_duration_seconds", "300"),
@@ -39,13 +45,12 @@ func TestAcc_JobDataSource(t *testing.T) {
 					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.on_stop"),
 					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.on_delete"),
 					resource.TestCheckResourceAttr("data.qovery_job.test", "schedule.cronjob.schedule", "*/2 * * * *"),
-					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.cronjob.schedule.command.entrypoint"),
-					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.cronjob.schedule.command.arguments"),
+					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.cronjob.command.entrypoint"),
+					resource.TestCheckNoResourceAttr("data.qovery_job.test", "schedule.cronjob.command.arguments.0"),
 					resource.TestMatchTypeSetElemNestedAttrs("data.qovery_job.test", "built_in_environment_variables.*", map[string]*regexp.Regexp{
 						"key": regexp.MustCompile(`^QOVERY_`),
 					}),
-					resource.TestCheckResourceAttr("data.qovery_job.test", "advanced_settings_json", "{\"deployment.termination_grace_period_seconds\":61}"),
-					resource.TestCheckResourceAttr("data.qovery_job.test", "auto_deploy", "true"),
+					testAccCheckAdvancedSettingsJSON("data.qovery_job.test", "deployment.termination_grace_period_seconds", 61),
 					resource.TestCheckResourceAttrSet("data.qovery_job.test", "build_settings.timeout_max_sec"),
 				),
 			},
@@ -53,11 +58,39 @@ func TestAcc_JobDataSource(t *testing.T) {
 	})
 }
 
-func testAccJobDataSourceConfig(jobID string) string {
+func testAccJobDataSourceConfig(testName string) string {
 	return fmt.Sprintf(`
-data "qovery_job" "test" {
-  id = "%s"
+%s
+
+resource "qovery_job" "test" {
+  environment_id       = qovery_environment.test.id
+  name                 = "%s"
+  cpu                  = 100
+  memory               = 256
+  max_duration_seconds = 300
+  max_nb_restart       = 0
+  auto_deploy          = false
+  auto_preview         = false
+  healthchecks         = {}
+  source = {
+    image = {
+      registry_id = "%s"
+      name        = "%s"
+      tag         = "%s"
+    }
+  }
+  schedule = {
+    cronjob = {
+      schedule = "*/2 * * * *"
+      command  = {}
+    }
+  }
+  advanced_settings_json = jsonencode({ "deployment.termination_grace_period_seconds" : 61 })
 }
-`, jobID,
+
+data "qovery_job" "test" {
+  id = qovery_job.test.id
+}
+`, testAccEnvironmentDefaultConfig(testName), generateTestName(testName), getTestContainerRegistryID(), jobImageName, jobImageTag,
 	)
 }
