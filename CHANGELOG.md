@@ -14,6 +14,14 @@ explained in the matching upgrade guide.
 
 ## [Unreleased]
 
+### Changed
+
+- The `qovery_environment.isolated` description and the Network isolation guide say that a managed
+  EKS, AKS, GKE or Kapsule cluster created since the default changed can start
+  `network.isolation.new_environments_isolated` as `true`, so its new environments start isolated
+  by default. The guide says how to turn it off and that `terraform import` of such a cluster
+  shows a one-off difference for the key. (FAC-1191)
+
 ## [1.19.0] - 2026-12-30
 
 ### Added
