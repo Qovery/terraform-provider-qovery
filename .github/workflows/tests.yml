@@ -174,13 +174,7 @@ jobs:
           TEST_SCALEWAY_CREDENTIALS_SECRET_KEY: ${{ secrets.TEST_SCALEWAY_CREDENTIALS_SECRET_KEY }}
           TEST_CLUSTER_ID: ${{ secrets.TEST_CLUSTER_ID }}
           TEST_PROJECT_ID: ${{ secrets.TEST_PROJECT_ID }}
-          TEST_ENVIRONMENT_ID: ${{ secrets.TEST_ENVIRONMENT_ID }}
-          TEST_APPLICATION_ID: ${{ secrets.TEST_APPLICATION_ID }}
-          TEST_DATABASE_ID: ${{ secrets.TEST_DATABASE_ID }}
           TEST_CONTAINER_REGISTRY_ID: ${{ secrets.TEST_CONTAINER_REGISTRY_ID }}
-          TEST_CONTAINER_ID: ${{ secrets.TEST_CONTAINER_ID }}
-          TEST_JOB_ID: ${{ secrets.TEST_JOB_ID }}
-          TEST_HELM_ID: ${{ secrets.TEST_HELM_ID }}
           TEST_HELM_REPOSITORY_ID: ${{ secrets.TEST_HELM_REPOSITORY_ID }}
           TEST_AWS_ECR_URL: ${{ secrets.TEST_AWS_ECR_URL }}
           TEST_QOVERY_HOST: ${{ secrets.TEST_QOVERY_HOST }}

@@ -45,14 +45,8 @@ type testEnvironment struct {
 	AzureTenantID                     string `env:"TEST_AZURE_TENANT_ID"`
 	ClusterID                         string `env:"TEST_CLUSTER_ID,required"`
 	ProjectID                         string `env:"TEST_PROJECT_ID,required"`
-	EnvironmentID                     string `env:"TEST_ENVIRONMENT_ID,required"`
-	ApplicationID                     string `env:"TEST_APPLICATION_ID,required"`
-	DatabaseID                        string `env:"TEST_DATABASE_ID,required"`
 	AwsEcrURL                         string `env:"TEST_AWS_ECR_URL"`
 	ContainerRegistryID               string `env:"TEST_CONTAINER_REGISTRY_ID,required"`
-	ContainerID                       string `env:"TEST_CONTAINER_ID,required"`
-	JobID                             string `env:"TEST_JOB_ID,required"`
-	HelmID                            string `env:"TEST_HELM_ID,required"`
 	HelmRepositoryID                  string `env:"TEST_HELM_REPOSITORY_ID,required"`
 	QoveryHost                        string `env:"TEST_QOVERY_HOST,required"`
 	QoverySandboxGitTokenId           string `env:"TEST_QOVERY_SANDBOX_GIT_TOKEN_ID,required"`
@@ -157,36 +151,12 @@ func getTestProjectID() string {
 	return os.Getenv("TEST_PROJECT_ID")
 }
 
-func getTestEnvironmentID() string {
-	return os.Getenv("TEST_ENVIRONMENT_ID")
-}
-
-func getTestApplicationID() string {
-	return os.Getenv("TEST_APPLICATION_ID")
-}
-
-func getTestDatabaseID() string {
-	return os.Getenv("TEST_DATABASE_ID")
-}
-
 func getTestAwsEcrURL() string {
 	return os.Getenv("TEST_AWS_ECR_URL")
 }
 
 func getTestContainerRegistryID() string {
 	return os.Getenv("TEST_CONTAINER_REGISTRY_ID")
-}
-
-func getTestContainerID() string {
-	return os.Getenv("TEST_CONTAINER_ID")
-}
-
-func getTestJobID() string {
-	return os.Getenv("TEST_JOB_ID")
-}
-
-func getTestHelmID() string {
-	return os.Getenv("TEST_HELM_ID")
 }
 
 func getTestHelmRepositoryID() string {
