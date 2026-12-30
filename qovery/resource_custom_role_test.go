@@ -31,18 +31,30 @@ func TestAcc_CustomRole(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		CheckDestroy:             testAccQoveryCustomRoleDestroy("qovery_custom_role.test"),
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccQoveryProjectDestroy("qovery_project.test"),
+			testAccQoveryCustomRoleDestroy("qovery_custom_role.test"),
+		),
 		Steps: []resource.TestStep{
-			// Step 1: reserved name rejected at plan time (placed first so no state dangles)
+			// Step 0: the project alone, so the later plans read its id from state
+			{
+				Config:           testAccProjectDefaultConfig("custom-role-project"),
+				Check:            testAccQoveryProjectExists("qovery_project.test"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+			// Step 1: reserved name rejected at plan time. The step only plans, and its project
+			// is the one in state, so it creates nothing.
 			{
 				Config:      testAccCustomRoleConfigNamed("admin", "MANAGER"),
-				ExpectError: regexp.MustCompile(`reserved`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`reserved\s+built-in\s+role\s+names`),
 			},
 			// Step 1b: is_admin=true with an explicit (even empty) permissions set is rejected
-			// at plan time (placed before any state-creating step so nothing dangles).
+			// at plan time. The step only plans, and its project is the one in state.
 			{
 				Config:      testAccCustomRoleConfigAdminWithEmptyPermissions(roleName),
-				ExpectError: regexp.MustCompile(`is_admin`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`permissions\s+must\s+not\s+be\s+set\s+when\s+is_admin\s+is\s+true`),
 			},
 			// Step 2: create with a declared project permission (4 env types)
 			{
@@ -169,7 +181,7 @@ func testAccCheckCustomRoleClusterPermission(roleID *string, clusterID, expected
 }
 
 func testAccCustomRoleConfigNamed(roleName string, prodPermission string) string {
-	return fmt.Sprintf(`
+	return testAccProjectDefaultConfig("custom-role-project") + fmt.Sprintf(`
 resource "qovery_custom_role" "test" {
   organization_id = "%s"
   name            = "%s"
@@ -177,7 +189,7 @@ resource "qovery_custom_role" "test" {
 
   project_permissions = [
     {
-      project_id = "%s"
+      project_id = qovery_project.test.id
       permissions = [
         { environment_type = "DEVELOPMENT", permission = "MANAGER" },
         { environment_type = "PREVIEW", permission = "MANAGER" },
@@ -187,11 +199,11 @@ resource "qovery_custom_role" "test" {
     }
   ]
 }
-`, getTestOrganizationID(), roleName, getTestProjectID(), prodPermission)
+`, getTestOrganizationID(), roleName, prodPermission)
 }
 
 func testAccCustomRoleConfigAdminWithEmptyPermissions(roleName string) string {
-	return fmt.Sprintf(`
+	return testAccProjectDefaultConfig("custom-role-project") + fmt.Sprintf(`
 resource "qovery_custom_role" "test" {
   organization_id = "%s"
   name            = "%s"
@@ -199,24 +211,24 @@ resource "qovery_custom_role" "test" {
 
   project_permissions = [
     {
-      project_id  = "%s"
+      project_id  = qovery_project.test.id
       is_admin    = true
       permissions = []
     }
   ]
 }
-`, getTestOrganizationID(), roleName, getTestProjectID())
+`, getTestOrganizationID(), roleName)
 }
 
 func testAccCustomRoleConfigNoDescription(roleName string, prodPermission string) string {
-	return fmt.Sprintf(`
+	return testAccProjectDefaultConfig("custom-role-project") + fmt.Sprintf(`
 resource "qovery_custom_role" "test" {
   organization_id = "%s"
   name            = "%s"
 
   project_permissions = [
     {
-      project_id = "%s"
+      project_id = qovery_project.test.id
       permissions = [
         { environment_type = "DEVELOPMENT", permission = "MANAGER" },
         { environment_type = "PREVIEW", permission = "MANAGER" },
@@ -226,7 +238,7 @@ resource "qovery_custom_role" "test" {
     }
   ]
 }
-`, getTestOrganizationID(), roleName, getTestProjectID(), prodPermission)
+`, getTestOrganizationID(), roleName, prodPermission)
 }
 
 // testAccCustomRoleConfigWithExtraProject adds a project to the configuration of step 4, so the
@@ -301,12 +313,23 @@ func TestAcc_CustomRoleRemoteAccess(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		CheckDestroy:             testAccQoveryCustomRoleDestroy("qovery_custom_role.test"),
+		CheckDestroy: resource.ComposeTestCheckFunc(
+			testAccQoveryProjectDestroy("qovery_project.test"),
+			testAccQoveryCustomRoleDestroy("qovery_custom_role.test"),
+		),
 		Steps: []resource.TestStep{
-			// shell or port_forward cannot be true with NO_ACCESS, rejected at plan time
+			// the project alone, so the later plans read its id from state
+			{
+				Config:           testAccProjectDefaultConfig("custom-role-ra-project"),
+				Check:            testAccQoveryProjectExists("qovery_project.test"),
+				ConfigPlanChecks: testAccEmptyPlanAfterApply,
+			},
+			// shell or port_forward cannot be true with NO_ACCESS, rejected at plan time. The step
+			// only plans, and its project is the one in state, so it creates nothing.
 			{
 				Config:      testAccCustomRoleConfigRemoteAccess(roleName, `{ environment_type = "PRODUCTION", permission = "NO_ACCESS", shell = true }`, "DEPLOYER"),
-				ExpectError: regexp.MustCompile(`NO_ACCESS`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`shell\s+and\s+port_forward\s+cannot\s+be\s+true\s+when\s+permission\s+is\s+NO_ACCESS`),
 			},
 			// declared flags are sent, the others follow the level
 			{
@@ -325,8 +348,12 @@ func TestAcc_CustomRoleRemoteAccess(t *testing.T) {
 			// is not drift: nothing in the configuration to compare it with
 			{
 				Config: testAccCustomRoleConfigRemoteAccess(roleName, `{ environment_type = "PRODUCTION", permission = "NO_ACCESS" }`, "DEPLOYER"),
-				Check: func(_ *terraform.State) error {
-					return testAccSetCustomRoleShellOutOfBand(roleID, "PREVIEW", false)
+				Check: func(s *terraform.State) error {
+					projectID, err := testAccCustomRoleTestProjectID(s)
+					if err != nil {
+						return err
+					}
+					return testAccSetCustomRoleShellOutOfBand(roleID, projectID, "PREVIEW", false)
 				},
 			},
 			// ... and the next apply that changes the role sets it from the level again
@@ -372,6 +399,10 @@ func testAccCheckCustomRoleDataSourceRemoteAccess(resourceName, envType, shell, 
 		if !ok {
 			return fmt.Errorf("data source not found: %s", resourceName)
 		}
+		projectID, err := testAccCustomRoleTestProjectID(s)
+		if err != nil {
+			return err
+		}
 		attrs := rs.Primary.Attributes
 		for key, value := range attrs {
 			if !strings.HasSuffix(key, ".environment_type") || value != envType {
@@ -379,7 +410,7 @@ func testAccCheckCustomRoleDataSourceRemoteAccess(resourceName, envType, shell, 
 			}
 			entry := strings.TrimSuffix(key, ".environment_type")
 			projectKey := entry[:strings.Index(entry, ".permissions.")]
-			if attrs[projectKey+".project_id"] != getTestProjectID() {
+			if attrs[projectKey+".project_id"] != projectID {
 				continue
 			}
 			if attrs[entry+".shell"] != shell || attrs[entry+".port_forward"] != portForward {
@@ -395,14 +426,14 @@ func testAccCheckCustomRoleDataSourceRemoteAccess(resourceName, envType, shell, 
 // testAccCustomRoleConfigRemoteAccess has DEVELOPMENT with shell off and port_forward on, PREVIEW at
 // previewPermission with the flags not set, STAGING with shell on, and the given PRODUCTION entry.
 func testAccCustomRoleConfigRemoteAccess(roleName, productionEntry, previewPermission string) string {
-	return fmt.Sprintf(`
+	return testAccProjectDefaultConfig("custom-role-ra-project") + fmt.Sprintf(`
 resource "qovery_custom_role" "test" {
   organization_id = "%s"
   name            = "%s"
 
   project_permissions = [
     {
-      project_id = "%s"
+      project_id = qovery_project.test.id
       permissions = [
         { environment_type = "DEVELOPMENT", permission = "MANAGER", shell = false, port_forward = true },
         { environment_type = "PREVIEW", permission = "%s" },
@@ -412,18 +443,31 @@ resource "qovery_custom_role" "test" {
     }
   ]
 }
-`, getTestOrganizationID(), roleName, getTestProjectID(), previewPermission, productionEntry)
+`, getTestOrganizationID(), roleName, previewPermission, productionEntry)
+}
+
+// testAccCustomRoleTestProjectID fails when qovery_project.test has no id in state, so no check compares with "".
+func testAccCustomRoleTestProjectID(s *terraform.State) (string, error) {
+	rs, ok := s.RootModule().Resources["qovery_project.test"]
+	if !ok || rs.Primary.ID == "" {
+		return "", fmt.Errorf("qovery_project.test: id not found in state")
+	}
+	return rs.Primary.ID, nil
 }
 
 // testAccCheckCustomRoleRemoteAccess checks shell and port_forward of the role on the test project.
 func testAccCheckCustomRoleRemoteAccess(roleID *string, envType string, shell, portForward bool) resource.TestCheckFunc {
-	return func(_ *terraform.State) error {
+	return func(s *terraform.State) error {
+		projectID, err := testAccCustomRoleTestProjectID(s)
+		if err != nil {
+			return err
+		}
 		role, err := qoveryServices.CustomRole.Get(context.TODO(), getTestOrganizationID(), *roleID)
 		if err != nil {
 			return err
 		}
 		for _, pp := range role.ProjectPermissions {
-			if pp.ProjectID != getTestProjectID() {
+			if pp.ProjectID != projectID {
 				continue
 			}
 			for _, ep := range pp.Permissions {
@@ -442,16 +486,16 @@ func testAccCheckCustomRoleRemoteAccess(roleID *string, envType string, shell, p
 	}
 }
 
-// testAccSetCustomRoleShellOutOfBand sets shell of the role on an environment type of the test
-// project, bypassing Terraform. The edit resends the whole matrix, as q-core requires.
-func testAccSetCustomRoleShellOutOfBand(roleID, envType string, shell bool) error {
+// testAccSetCustomRoleShellOutOfBand sets shell of the role on an environment type of a project,
+// bypassing Terraform. The edit resends the whole matrix, as q-core requires.
+func testAccSetCustomRoleShellOutOfBand(roleID, projectID, envType string, shell bool) error {
 	apiPath := fmt.Sprintf("/organization/%s/customRole/%s", getTestOrganizationID(), roleID)
 	found := false
 	err := testAccEditServiceOutOfBand(apiPath, nil, func(role map[string]any) {
 		projects, _ := role["project_permissions"].([]any)
 		for _, p := range projects {
 			project, ok := p.(map[string]any)
-			if !ok || project["project_id"] != getTestProjectID() {
+			if !ok || project["project_id"] != projectID {
 				continue
 			}
 			permissions, _ := project["permissions"].([]any)
