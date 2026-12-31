@@ -133,6 +133,10 @@ jobs:
   test:
     name: Acceptance Tests (Terraform ${{ matrix.terraform }})
     needs: unit-test
+    # One acceptance job at a time: they share the test organization.
+    concurrency:
+      group: acceptance-tests
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 130
     strategy:
