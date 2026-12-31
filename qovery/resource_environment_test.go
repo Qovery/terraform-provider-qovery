@@ -63,13 +63,13 @@ func TestAcc_EnvironmentInvalidClusterID(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: fmt.Sprintf(`
+				Config: testAccProjectDefaultConfig("environment-invalid-cluster-id") + fmt.Sprintf(`
 resource "qovery_environment" "test" {
   cluster_id = "my-cluster"
-  project_id = "%s"
+  project_id = qovery_project.test.id
   name       = "%s"
 }
-`, getTestProjectID(), generateTestName("environment-invalid-cluster-id")),
+`, generateTestName("environment-invalid-cluster-id")),
 				PlanOnly:    true,
 				ExpectError: regexp.MustCompile(`cluster_id\s+must\s+be\s+the\s+UUID\s+of\s+a\s+Qovery\s+entity`),
 			},

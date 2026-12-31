@@ -44,7 +44,6 @@ type testEnvironment struct {
 	AzureSubscriptionID               string `env:"TEST_AZURE_SUBSCRIPTION_ID"`
 	AzureTenantID                     string `env:"TEST_AZURE_TENANT_ID"`
 	ClusterID                         string `env:"TEST_CLUSTER_ID,required"`
-	ProjectID                         string `env:"TEST_PROJECT_ID,required"`
 	AwsEcrURL                         string `env:"TEST_AWS_ECR_URL"`
 	ContainerRegistryID               string `env:"TEST_CONTAINER_REGISTRY_ID,required"`
 	HelmRepositoryID                  string `env:"TEST_HELM_REPOSITORY_ID,required"`
@@ -145,10 +144,6 @@ func getTestAzureTenantID() string {
 
 func getTestClusterID() string {
 	return os.Getenv("TEST_CLUSTER_ID")
-}
-
-func getTestProjectID() string {
-	return os.Getenv("TEST_PROJECT_ID")
 }
 
 func getTestAwsEcrURL() string {
